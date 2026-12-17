@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+<title>Bloodville</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <div id="time">Day 1 · Morning</div>
+    <div>
+      <button id="map-btn">Map</button>
+      <button id="stats-btn">Stats</button>
+      <button id="phone-btn">Phone</button>
+      <button id="menu-btn">Menu</button>
+    </div>
+  </div>
+  <div id="scene"></div>
+  <div id="dialogue">
+    <div id="speaker"></div>
+    <div id="text"></div>
+    <div id="choices"></div>
+  </div>
+</div>
+
+<div id="name-entry">
+  <h2 style="color:#ff4d4d;">Bloodville</h2>
+  <p>Enter your name</p>
+  <input id="name-input" type="text" placeholder="Protagonist" maxlength="16">
+  <button id="start-btn">Begin</button>
+</div>
+
+<div id="status-panel">
+  <button class="close-btn" onclick="closePanel('status-panel')">Close</button>
+  <h3>Status</h3>
+  <div id="stats-content"></div>
+</div>
+
+<div id="phone-panel">
+  <button class="close-btn" onclick="closePanel('phone-panel')">Close</button>
+  <h3>Cellphone</h3>
+  <p style="color:#888;">Messages appear here.</p>
+</div>
+
+<div id="map-panel">
+  <button class="close-btn" onclick="closePanel('map-panel')">Close</button>
+  <h3>Bloodville Map</h3>
+  <div id="map-locations"></div>
+</div>
+
+<script src="js/story.js"></script>
+<script src="js/es.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>

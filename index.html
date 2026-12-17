@@ -8,29 +8,29 @@
 </head>
 <body>
 <div id="game">
+  <!-- The art panel: background colour, portrait, halftone and ink border -->
+  <div id="scene"></div>
   <div id="hud">
     <div id="time">Day 1 · Morning</div>
     <div id="blood-indicator">Blood 40</div>
-    <div>
+    <div id="hud-buttons">
       <button id="map-btn">Map</button>
       <button id="stats-btn">Stats</button>
       <button id="phone-btn">Phone</button>
       <button id="menu-btn">Menu</button>
     </div>
   </div>
-  <div id="scene"></div>
+  <!-- Captions, speech bubbles and stickers float here, over the art -->
+  <div id="comic" aria-live="polite"></div>
   <div id="dialogue">
-    <div id="notice"></div>
-    <div id="speaker"></div>
-    <div id="text"></div>
     <div id="choices"></div>
   </div>
 </div>
 
 <div id="name-entry">
-  <h2 style="color:#ff4d4d;">Bloodville</h2>
-  <p>Enter your name</p>
-  <input id="name-input" type="text" placeholder="Protagonist" maxlength="16">
+  <h1 class="logo">Bloodville</h1>
+  <p class="tagline">Every town has its secrets. This one has a thirst.</p>
+  <input id="name-input" type="text" placeholder="Your name" maxlength="16" aria-label="Your name">
   <button id="start-btn">New Game</button>
   <button id="continue-btn">Continue</button>
 </div>

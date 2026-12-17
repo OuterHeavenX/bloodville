@@ -219,13 +219,7 @@ function note(text) {
 }
 
 function flushNotes() {
-  const el = document.getElementById("notice");
-  el.innerHTML = "";
-  pendingNotes.splice(0).forEach(t => {
-    const p = document.createElement("p");
-    p.textContent = t;
-    el.appendChild(p);
-  });
+  return pendingNotes.splice(0);
 }
 
 // ---------- Time loop ----------
@@ -366,7 +360,7 @@ function showSystem(text, portrait) {
 
 function showScene(bg = "#111") {
   const scene = document.getElementById("scene");
-  scene.style.background = bg;
+  scene.style.backgroundColor = bg;
   scene.innerHTML = "";
 }
 
@@ -398,11 +392,10 @@ function systemChoices() {
   return extra;
 }
 
-function dialogue(speaker, text, choices, withSystemChoices) {
-  flushNotes();
-  document.getElementById("speaker").textContent = speaker || "";
-  document.getElementById("speaker").classList.remove("event");
-  document.getElementById("text").textContent = text;
+// Show a moment: its text as comic captions and bubbles, and its choices.
+// opts.event marks an event (the speaker's tag gets a warning style).
+function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
+  renderComic(speaker, text, flushNotes(), opts);
   const box = document.getElementById("choices");
   box.innerHTML = "";
   // Feeding, people and work go first so they're visible without
@@ -418,12 +411,108 @@ function dialogue(speaker, text, choices, withSystemChoices) {
     const btn = document.createElement("button");
     btn.className = "choice" + (c.system ? " system" : "") + (c.feeding ? " feeding" : "") +
       (c.person ? " person" : "") + (c.work ? " work" : "");
-    btn.textContent = choiceLabel(c, status);
+    fillChoice(btn, c, status);
     btn.disabled = !status.ok;
     btn.onclick = () => handleChoice(c);
     box.appendChild(btn);
   });
+  fitComicLayer();
 }
+
+// ---------- Comic text ----------
+
+// Split a text into comic pieces: narration becomes captions, anything in
+// double quotes becomes a speech bubble, and a stat summary in brackets at
+// the very end, like "(+4 affection)", becomes a sticker.
+function parseComicText(text) {
+  let body = (text || "").trim();
+  let sticker = null;
+  const end = body.match(/\s*\(([^()]*)\)\s*$/);
+  if (end && /[+-]\$?\d|\bAP\b|affection|reputation/i.test(end[1])) {
+    sticker = end[1];
+    body = body.slice(0, end.index).trim();
+  }
+  const parts = [];
+  const addCaption = t => {
+    t = t.trim();
+    if (/[A-Za-z0-9]/.test(t)) parts.push({ type: "caption", text: t });
+  };
+  const quote = /"([^"]+)"|\u201c([^\u201d]+)\u201d/g;
+  let last = 0, m;
+  while ((m = quote.exec(body))) {
+    addCaption(body.slice(last, m.index));
+    parts.push({ type: "speech", text: (m[1] || m[2]).trim() });
+    last = quote.lastIndex;
+  }
+  addCaption(body.slice(last));
+  return { parts, sticker };
+}
+
+// A small stable number from a string, so layouts don't jump on re-render.
+function textHash(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.2, 0.6];
+
+function renderComic(speaker, text, notes, opts) {
+  const layer = document.getElementById("comic");
+  layer.innerHTML = "";
+  const { parts, sticker } = parseComicText(text);
+  const items = notes.map(t => ({ type: "note", text: t }));
+  items.push(...parts);
+  if (sticker) items.push({ type: "sticker", text: sticker });
+
+  // Who gets the name tag: the first speech bubble, or else the first caption.
+  const tagged = items.find(i => i.type === "speech") || items.find(i => i.type === "caption");
+  const dense = (text || "").length > 260;
+  const seed = textHash(text || "");
+  let side = seed % 2 ? "left" : "right";
+
+  items.forEach((item, i) => {
+    const el = document.createElement("div");
+    // Notes sit top right like "Later..." captions; everything else
+    // alternates sides so the text floats around the panel.
+    let itemSide = "right";
+    if (item.type !== "note") {
+      side = side === "left" ? "right" : "left";
+      itemSide = side;
+    }
+    el.className = `bubble ${item.type} ${itemSide}` + (dense ? " dense" : "");
+    el.style.setProperty("--tilt", `${TILTS[(seed + i) % TILTS.length]}deg`);
+    el.style.setProperty("--nudge", `${(seed >> (i % 8)) % 7}%`);
+    el.style.animationDelay = `${i * 0.12}s`;
+
+    if (item.type === "sticker") {
+      const inner = document.createElement("span");
+      inner.textContent = item.text;
+      el.appendChild(inner);
+    } else {
+      const p = document.createElement("p");
+      p.textContent = item.text;
+      el.appendChild(p);
+    }
+
+    if (item === tagged && (speaker || opts.event)) {
+      const tag = document.createElement("span");
+      tag.className = "name-tag" + (opts.event ? " event" : "");
+      tag.textContent = opts.event ? `\u26a0 ${speaker || "!"}` : speaker;
+      el.appendChild(tag);
+      el.classList.add("has-tag");
+    }
+    layer.appendChild(el);
+  });
+  layer.scrollTop = 0;
+}
+
+// Keep the floating text above the choices, however many there are.
+function fitComicLayer() {
+  const dock = document.getElementById("dialogue");
+  document.getElementById("comic").style.bottom = `${dock.offsetHeight + 4}px`;
+}
+window.addEventListener("resize", fitComicLayer);
 
 // Look a scene up in story.js, then es.js. Returns null if neither has it.
 function findScene(name) {
@@ -482,7 +571,7 @@ function showMissingScene(sceneName) {
     choices.unshift({ text: "Back", action: "returnCurrent" });
   }
   showScene(locations[game.location]?.bg || "#111");
-  dialogue("", `[This scene ("${sceneName}") hasn't been written yet.]`, choices, true);
+  dialogue("", `[This scene, ${sceneName}, hasn't been written yet.]`, choices, true);
 }
 
 // ---------- Choices ----------
@@ -587,12 +676,38 @@ function checkChance(check) {
 }
 
 function choiceLabel(choice, status) {
-  const tags = [];
-  if (choice.time) tags.push(`${choice.time} AP`);
-  if (choice.check) tags.push(`${STAT_LABELS[choice.check.stat] || choice.check.stat} ${checkChance(choice.check)}%`);
+  const tags = choiceTags(choice);
   let label = tags.length ? `${choice.text} (${tags.join(" · ")})` : choice.text;
   if (!status.ok) label += ` — ${status.reason}`;
   return label;
+}
+
+function choiceTags(choice) {
+  const tags = [];
+  if (choice.time) tags.push(`${choice.time} AP`);
+  if (choice.check) tags.push(`${STAT_LABELS[choice.check.stat] || choice.check.stat} ${checkChance(choice.check)}%`);
+  return tags;
+}
+
+// Choice button contents: the text, its cost/odds tags, and why it's locked.
+function fillChoice(btn, choice, status) {
+  const main = document.createElement("span");
+  main.className = "choice-text";
+  main.textContent = choice.text;
+  btn.appendChild(main);
+  choiceTags(choice).forEach(t => {
+    const tag = document.createElement("span");
+    tag.className = "choice-tag";
+    tag.textContent = t;
+    btn.appendChild(tag);
+  });
+  if (!status.ok) {
+    const why = document.createElement("span");
+    why.className = "choice-reason";
+    why.textContent = status.reason;
+    btn.appendChild(why);
+  }
+  btn.setAttribute("aria-label", choiceLabel(choice, status));
 }
 
 function resolveCheck(choice) {
@@ -797,8 +912,7 @@ function showEvent(ev) {
   if (ev.portrait) showPortrait(ev.portrait, ev.side || "right");
   const choices = ev.choices.map(c =>
     (c.result || c.check || c.action) ? c : { ...c, action: "returnCurrent" });
-  dialogue(ev.speaker, ev.text, choices);
-  document.getElementById("speaker").classList.add("event");
+  dialogue(ev.speaker, ev.text, choices, false, { event: true });
   saveGame();
   updateHUD();
 }
@@ -861,9 +975,9 @@ function updateStatsPanel() {
     <p><b>Strength:</b> ${game.strength}</p>
     <p><b>Reputation:</b> ${game.reputation} (${reputationTier().name})</p>
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
-    <p style="color:#ff4d4d;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
-    <p style="color:#888;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>
-    <p style="color:#888;">Ways to feed: synthetic blood at the Dark Market, hunting in the Graveyard after dark (Strength), or luring someone away at the College, School Yard or Friend's House after dark (Charm). People who trust you (affection ${WILLING_FEED_AFFECTION}+) may let you feed from them.</p>
+    <p style="color:#c8102e;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
+    <p style="color:#555;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>
+    <p style="color:#555;">Ways to feed: synthetic blood at the Dark Market, hunting in the Graveyard after dark (Strength), or luring someone away at the College, School Yard or Friend's House after dark (Charm). People who trust you (affection ${WILLING_FEED_AFFECTION}+) may let you feed from them.</p>
   `;
 }
 
@@ -900,7 +1014,7 @@ function openMap() {
   const container = document.getElementById("map-locations");
   container.innerHTML = "";
   const info = document.createElement("p");
-  info.style.color = "#888";
+  info.style.color = "#555";
   info.textContent = `Travel costs ${TRAVEL_AP} AP and ${TRAVEL_ENERGY} energy. Energy: ${game.energy}`;
   container.appendChild(info);
   Object.keys(locations).forEach(key => {

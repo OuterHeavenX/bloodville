@@ -1,7 +1,8 @@
-/* Bloodville - comic book styling
-   The screen is one comic panel: full-bleed art with an ink border and
-   halftone dots, captions and speech bubbles floating over it, and the
-   choices as comic boxes along the bottom. */
+/* Bloodville - visual novel styling
+   The location art fills the screen. Characters stand on a stage in front
+   of it: you on the left, whoever you're with on the right. Underneath
+   them, never over them, is the dock: a name box, the dialogue text and
+   the choices. */
 
 /* ---------- Fonts (SIL Open Font License, see fonts/) ---------- */
 
@@ -24,21 +25,24 @@
 }
 
 :root {
-  --ink: #0b0b0b;
-  --paper: #f3ead2;
-  --caption: #f2d36b;
+  --ink: #0b0709;
+  --panel: rgba(16, 9, 13, 0.9);
+  --panel-solid: #160b11;
+  --edge: #5c1424;
+  --text: #f2e9e6;
+  --muted: #b9a9ad;
   --blood: #c8102e;
-  --gutter: 6px;
+  --gold: #e2b55a;
   --title: "Bangers", Impact, "Arial Black", sans-serif;
-  --letter: "Comic Neue", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  --body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
 body {
-  font-family: var(--letter);
-  background: var(--paper);
-  color: var(--ink);
+  font-family: var(--body);
+  background: #000;
+  color: var(--text);
   overflow: hidden;
   height: 100vh;
   height: 100dvh;
@@ -46,28 +50,26 @@ body {
 
 button { font-family: inherit; cursor: pointer; }
 
-#game { position: fixed; inset: 0; }
+/* The game is a column: the stage takes whatever height the dock leaves. */
+#game {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
 
-/* ---------- The art panel ---------- */
+/* ---------- Background ---------- */
 
 #scene {
   position: absolute;
-  inset: var(--gutter);
-  border: 3px solid var(--ink);
-  overflow: hidden;
+  inset: 0;
   background-color: #111;
-  /* Speed lines, visible when there's no portrait */
-  background-image: repeating-conic-gradient(from 0deg at 50% 38%,
-    rgba(255, 255, 255, 0.05) 0deg 2deg, transparent 2deg 9deg);
-}
-
-/* Location art (set by the game once the image has loaded) */
-#scene.has-art {
   background-size: cover;
   background-position: center;
+  transition: background-color 0.4s;
 }
 
-/* Time-of-day tint over the location art, under any portrait */
+/* Time-of-day tint over the location art */
 #scene::before {
   content: "";
   position: absolute;
@@ -76,288 +78,252 @@ button { font-family: inherit; cursor: pointer; }
   transition: background 0.6s;
 }
 #scene.has-art[data-time="morning"]::before {
-  background: linear-gradient(rgba(200, 215, 235, 0.22), rgba(140, 160, 190, 0.12));
+  background: linear-gradient(rgba(200, 215, 235, 0.18), rgba(140, 160, 190, 0.1));
 }
 #scene.has-art[data-time="afternoon"]::before {
-  background: linear-gradient(rgba(255, 214, 150, 0.16), rgba(255, 170, 90, 0.08));
+  background: linear-gradient(rgba(255, 214, 150, 0.14), rgba(255, 170, 90, 0.06));
 }
 #scene.has-art[data-time="evening"]::before {
-  background: linear-gradient(rgba(255, 110, 50, 0.24), rgba(80, 10, 70, 0.38));
+  background: linear-gradient(rgba(255, 110, 50, 0.2), rgba(80, 10, 70, 0.32));
 }
 #scene.has-art[data-time="night"]::before {
-  background: linear-gradient(rgba(5, 10, 45, 0.5), rgba(0, 0, 15, 0.58));
+  background: linear-gradient(rgba(5, 10, 45, 0.45), rgba(0, 0, 15, 0.5));
 }
 
-/* Halftone dots and a dark vignette over the art */
+/* Soft vignette so the characters stand out from the art */
 #scene::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: radial-gradient(rgba(0, 0, 0, 0.32) 0.9px, transparent 1.4px);
-  background-size: 4px 4px;
-  box-shadow: inset 0 0 90px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 0 120px rgba(0, 0, 0, 0.7);
 }
 
-.character-portrait {
+/* ---------- Stage and characters ---------- */
+
+#stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  /* Room for the HUD, so heads are never under it */
+  margin-top: 88px;
+  overflow: hidden;
+}
+
+.sprite {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  bottom: 0;
   height: 100%;
-  object-fit: cover;
-  object-position: center 20%;
-  filter: contrast(1.12) saturate(1.15);
+  width: auto;
+  max-width: 62%;
+  object-fit: contain;
+  object-position: bottom;
+  filter: drop-shadow(0 0 18px rgba(0, 0, 0, 0.6));
+  transition: filter 0.25s, transform 0.25s;
+  animation: sprite-in 0.35s ease-out both;
   pointer-events: none;
-  animation: portrait-in 0.35s ease-out;
+  /* The pictures stop at the waist: fade them out instead of a hard edge */
+  -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 78%, transparent 100%);
 }
-/* On wide screens keep the portrait a portrait, centred */
-@media (min-aspect-ratio: 1/1) {
-  .character-portrait { width: auto; max-width: 100%; left: 50%; transform: translateX(-50%); }
-}
-@keyframes portrait-in { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; } }
-@media (min-aspect-ratio: 1/1) {
-  @keyframes portrait-in { from { opacity: 0; } to { opacity: 1; } }
+.sprite.left { left: -4%; }
+.sprite.right { right: -4%; }
+.sprite.right { z-index: 1; }
+
+/* Whoever's talking comes forward; the other steps back into shadow. */
+.sprite.speaking { z-index: 2; }
+.sprite.listening { filter: brightness(0.55) drop-shadow(0 0 18px rgba(0, 0, 0, 0.6)); }
+
+/* A picture without a cut-out: fade its edges into the scene */
+.sprite.boxed {
+  -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 45%, #000 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 75% at 50% 45%, #000 55%, transparent 100%);
 }
 
-/* Establishing shot: at a location's main scene the art is the hero and
-   the character appears as a tilted inset panel over it. */
-#scene.establishing.has-art .character-portrait {
-  inset: auto;
-  top: 16%;
-  width: 50%;
-  height: auto;
-  aspect-ratio: 2 / 3;
-  object-position: center 15%;
-  border: 3px solid var(--ink);
-  box-shadow: 5px 5px 0 var(--ink);
-  animation: inset-in 0.35s ease-out both;
-}
-#scene.establishing.has-art .character-portrait.right { right: 7%; left: auto; transform: rotate(2deg); }
-#scene.establishing.has-art .character-portrait.left { left: 7%; right: auto; transform: rotate(-2deg); }
+@keyframes sprite-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
 @media (min-aspect-ratio: 1/1) {
-  #scene.establishing.has-art .character-portrait { width: auto; height: 56%; }
-  #scene.establishing.has-art .character-portrait.right { right: 12%; }
-  #scene.establishing.has-art .character-portrait.left { left: 12%; }
+  .sprite { max-width: 40%; }
+  .sprite.left { left: 8%; }
+  .sprite.right { right: 8%; }
 }
-@keyframes inset-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---------- HUD ---------- */
 
 #hud {
   position: absolute;
-  top: calc(var(--gutter) + 8px);
-  left: calc(var(--gutter) + 8px);
-  right: calc(var(--gutter) + 8px);
+  top: 8px;
+  left: 8px;
+  right: 8px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  z-index: 3;
-  pointer-events: none;
-}
-#hud > * { pointer-events: auto; }
-
-#time {
-  font-family: var(--title);
-  font-size: 1.05em;
-  letter-spacing: 0.04em;
-  background: var(--caption);
-  border: 2.5px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  padding: 3px 9px;
-  transform: rotate(-1.5deg);
+  z-index: 5;
 }
 
-#blood-indicator {
-  font-family: var(--title);
-  font-size: 1.05em;
-  letter-spacing: 0.05em;
-  color: #fff;
-  background: var(--blood);
-  border: 2.5px solid var(--ink);
-  box-shadow: 3px 3px 0 var(--ink);
-  padding: 3px 9px;
-  transform: rotate(2deg);
+#time, #blood-indicator {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  padding: 5px 12px;
 }
+#blood-indicator { color: #fff; background: rgba(150, 10, 30, 0.9); border-color: #ff4d64; }
 #blood-indicator.hungry { animation: pulse 1.1s infinite; }
-@keyframes pulse { 50% { transform: rotate(2deg) scale(1.12); background: #ff2a2a; } }
+@keyframes pulse { 50% { transform: scale(1.1); background: #e0142f; } }
 
 #hud-buttons { display: flex; gap: 6px; width: 100%; }
 #hud-buttons button {
-  font-family: var(--title);
-  font-size: 1em;
-  letter-spacing: 0.06em;
-  background: var(--paper);
-  color: var(--ink);
-  border: 2.5px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
-  padding: 4px 11px;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 6px 12px;
 }
-#hud-buttons button:nth-child(odd) { transform: rotate(-1.5deg); }
-#hud-buttons button:nth-child(even) { transform: rotate(1.2deg); }
-#hud-buttons button:active { transform: translate(2px, 2px); box-shadow: none; }
+#hud-buttons button:active { background: var(--edge); }
 
-/* ---------- Floating captions and bubbles ---------- */
+/* ---------- Pop-up notes ---------- */
 
-#comic {
+#toasts {
   position: absolute;
   top: 92px;
-  left: calc(var(--gutter) + 10px);
-  right: calc(var(--gutter) + 10px);
-  bottom: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92%, 520px);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  overflow-y: auto;
-  padding: 14px 4px 22px;
-  z-index: 2;
-  scrollbar-width: none;
+  align-items: center;
+  gap: 6px;
+  z-index: 6;
+  pointer-events: none;
 }
-#comic::-webkit-scrollbar { display: none; }
-
-.bubble {
-  position: relative;
-  max-width: 74%;
-  font-size: 1em;
-  line-height: 1.3;
-  transform: rotate(var(--tilt, 0deg));
-  animation: pop 0.32s cubic-bezier(0.2, 1.6, 0.4, 1) both;
-}
-.bubble.left { align-self: flex-start; margin-left: var(--nudge, 0%); }
-.bubble.right { align-self: flex-end; margin-right: var(--nudge, 0%); }
-.bubble.dense { font-size: 0.9em; }
-.bubble.has-tag { margin-top: 10px; }
-.bubble.has-tag p { padding-top: 9px; }
-
-@keyframes pop {
-  from { opacity: 0; transform: rotate(var(--tilt, 0deg)) scale(0.5); }
-  to { opacity: 1; transform: rotate(var(--tilt, 0deg)) scale(1); }
-}
-
-/* Narration: the yellow caption box */
-.bubble.caption {
-  background: var(--caption);
-  border: 2.5px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  padding: 8px 11px;
-  font-weight: 700;
-}
-
-/* Time passing and warnings: small black "Later..." captions */
-.bubble.note {
-  max-width: 64%;
-  background: var(--ink);
-  color: var(--caption);
-  border: 2px solid var(--caption);
-  padding: 5px 9px;
+.toast {
   font-size: 0.85em;
-  font-style: italic;
-  font-weight: 700;
-}
-
-/* Spoken lines: white speech bubbles with a tail */
-.bubble.speech {
-  background: #fff;
-  border: 2.5px solid var(--ink);
-  border-radius: 22px;
-  padding: 10px 15px;
-  font-weight: 700;
-  margin-bottom: 14px;
-}
-.bubble.speech::before,
-.bubble.speech::after {
-  content: "";
-  position: absolute;
-  border-style: solid;
-}
-/* Tail: black outline triangle, then a smaller white one on top */
-.bubble.speech.left::before {
-  bottom: -18px; right: 24%;
-  border-width: 18px 0 0 16px;
-  border-color: var(--ink) transparent transparent transparent;
-}
-.bubble.speech.left::after {
-  bottom: -12px; right: calc(24% + 3px);
-  border-width: 13px 0 0 11px;
-  border-color: #fff transparent transparent transparent;
-}
-.bubble.speech.right::before {
-  bottom: -18px; left: 24%;
-  border-width: 18px 16px 0 0;
-  border-color: var(--ink) transparent transparent transparent;
-}
-.bubble.speech.right::after {
-  bottom: -12px; left: calc(24% + 3px);
-  border-width: 13px 11px 0 0;
-  border-color: #fff transparent transparent transparent;
-}
-
-/* Stat changes: a red burst sticker */
-.bubble.sticker {
-  max-width: 66%;
-  background: var(--ink);
-  padding: 3px;
-  clip-path: polygon(0% 12%, 6% 0%, 14% 9%, 24% 0%, 33% 8%, 44% 0%, 54% 9%, 64% 0%, 74% 8%,
-    84% 0%, 93% 9%, 100% 2%, 96% 30%, 100% 52%, 95% 74%, 100% 98%, 90% 90%, 80% 100%,
-    70% 91%, 60% 100%, 50% 92%, 40% 100%, 30% 91%, 20% 100%, 10% 90%, 0% 98%, 4% 74%,
-    0% 52%, 5% 30%);
-}
-.bubble.sticker span {
-  display: block;
-  background: var(--blood);
-  color: #fff;
-  font-family: var(--title);
-  font-size: 1.15em;
-  letter-spacing: 0.04em;
-  line-height: 1.15;
-  padding: 12px 18px;
+  font-weight: 600;
   text-align: center;
-  clip-path: inherit;
+  color: var(--gold);
+  background: rgba(10, 5, 8, 0.92);
+  border: 1px solid rgba(226, 181, 90, 0.5);
+  border-radius: 8px;
+  padding: 6px 12px;
+  animation: toast-in 0.3s ease-out;
+  transition: opacity 0.5s;
+}
+.toast.gone { opacity: 0; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ---------- Dialogue dock ---------- */
+
+#dock {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px;
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
 }
 
-/* Speaker name, stuck to the top edge of their bubble */
-.name-tag {
+#textbox {
+  position: relative;
+  min-height: 112px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-top: 2px solid var(--blood);
+  border-radius: 10px;
+  padding: 22px 16px 16px;
+  margin-top: 14px;
+  cursor: pointer;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  overflow: visible;
+}
+
+#namebox {
   position: absolute;
   top: -15px;
   left: 12px;
-  font-family: var(--title);
-  font-size: 1.05em;
-  letter-spacing: 0.06em;
-  font-style: normal;
+  display: none;
+  font-weight: 800;
+  font-size: 0.95em;
+  letter-spacing: 0.02em;
   color: #fff;
-  background: var(--blood);
-  border: 2px solid var(--ink);
-  padding: 0 8px;
-  transform: rotate(-3deg);
-  white-space: nowrap;
+  background: linear-gradient(#a10d26, #6d0818);
+  border: 1px solid #ff4d64;
+  border-radius: 6px;
+  padding: 3px 12px;
 }
-.bubble.right .name-tag { left: auto; right: 12px; transform: rotate(3deg); }
-.name-tag.event { background: var(--caption); color: var(--ink); }
+#namebox.show { display: block; }
+#namebox.event { color: var(--ink); background: var(--gold); border-color: #fff1c9; }
+
+#line {
+  font-size: 1.02em;
+  line-height: 1.45;
+  white-space: pre-wrap;
+}
+#line.narration { font-style: italic; color: #e4d8d6; }
+#line.speech { color: #fff; }
+#line.speech::before { content: "\201c"; }
+#line.speech::after { content: "\201d"; }
+
+/* Stat changes: a badge under the last line */
+#sticker {
+  display: none;
+  margin-top: 10px;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(200, 16, 46, 0.85);
+  border-radius: 6px;
+  padding: 5px 10px;
+  width: fit-content;
+}
+#sticker.show { display: block; }
+
+/* While there's more to read: a blinking arrow, a skip button, and the
+   choices wait until the last page. */
+#advance, #skip-btn { display: none; }
+#game.reading #advance {
+  display: block;
+  position: absolute;
+  right: 14px;
+  bottom: 8px;
+  font-size: 0.8em;
+  color: var(--blood);
+  animation: blink 1s infinite;
+}
+#game.reading #skip-btn {
+  display: block;
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 1em;
+  font-weight: 800;
+  color: var(--muted);
+  background: none;
+  border: none;
+  padding: 0 6px;
+}
+#game.reading #choices { display: none; }
+@keyframes blink { 50% { opacity: 0.2; } }
 
 /* ---------- Choices ---------- */
-
-#dialogue {
-  position: absolute;
-  left: var(--gutter);
-  right: var(--gutter);
-  bottom: var(--gutter);
-  padding: 26px 12px 12px;
-  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.82) 26px);
-  border: 3px solid var(--ink);
-  border-top: none;
-  z-index: 2;
-}
 
 #choices {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 44vh;
-  max-height: 44dvh;
+  gap: 6px;
+  max-height: 38vh;
+  max-height: 38dvh;
   overflow-y: auto;
-  padding: 2px 5px 5px 2px;
 }
 
 .choice, .map-loc {
@@ -366,50 +332,48 @@ button { font-family: inherit; cursor: pointer; }
   align-items: center;
   gap: 4px 8px;
   text-align: left;
-  font-family: var(--letter);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.95em;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2.5px solid var(--ink);
-  border-left-width: 8px;
-  box-shadow: 3px 3px 0 var(--ink);
-  padding: 9px 11px;
+  color: var(--text);
+  background: rgba(22, 12, 18, 0.92);
+  border: 1px solid #3a2530;
+  border-left: 4px solid #6e5560;
+  border-radius: 8px;
+  padding: 10px 12px;
 }
-.choice:nth-child(odd) { transform: rotate(-0.4deg); }
-.choice:nth-child(even) { transform: rotate(0.4deg); }
-.choice:active, .map-loc:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); background: #fff; }
+.choice:hover, .map-loc:hover { background: rgba(60, 20, 32, 0.95); }
+.choice:active, .map-loc:active { background: var(--edge); }
 
-.choice.feeding { border-left-color: var(--blood); background: #f9dcd6; }
-.choice.person { border-left-color: #6a3fb5; background: #e6dcf4; }
-.choice.work { border-left-color: #b8862a; background: #f5e6bf; }
-.choice.story { border-left-color: #c2185b; background: #fbe0ec; font-weight: 700; }
-.choice.system { background: #d9d4c6; }
+.choice.feeding { border-left-color: var(--blood); }
+.choice.person { border-left-color: #8a5ad6; }
+.choice.work { border-left-color: var(--gold); }
+.choice.story { border-left-color: #ff4f9a; background: rgba(60, 14, 36, 0.94); }
+.choice.system { color: var(--muted); }
 
 .choice-text { flex: 1 1 auto; }
 .choice-tag {
-  font-family: var(--title);
-  font-weight: 400;
-  font-size: 0.9em;
-  letter-spacing: 0.05em;
-  color: #fff;
-  background: var(--ink);
+  font-size: 0.75em;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  background: var(--gold);
+  border-radius: 4px;
   padding: 1px 6px;
 }
 .choice-reason {
   flex-basis: 100%;
-  font-size: 0.82em;
+  font-size: 0.8em;
   font-style: italic;
   font-weight: 400;
+  color: var(--muted);
 }
 .choice:disabled, .map-loc:disabled {
-  opacity: 0.6;
-  box-shadow: none;
-  background: #bdb7a8;
+  opacity: 0.5;
   cursor: default;
+  background: rgba(22, 12, 18, 0.8);
 }
 
-/* ---------- Title screen: a comic cover ---------- */
+/* ---------- Title screen ---------- */
 
 #name-entry {
   position: fixed;
@@ -417,67 +381,57 @@ button { font-family: inherit; cursor: pointer; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 20px;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 24px 20px 48px;
   z-index: 10;
   background:
-    radial-gradient(rgba(0, 0, 0, 0.35) 0.9px, transparent 1.4px) 0 0 / 4px 4px,
-    linear-gradient(rgba(10, 0, 0, 0.35), rgba(10, 0, 0, 0.85)),
+    linear-gradient(rgba(10, 0, 0, 0.1), rgba(10, 0, 0, 0.92) 75%),
     url("../imagine_images/909d874f-6431-4f3c-a1f3-cffb1dced47a.jpg") center 20% / cover,
     #111;
-  border: var(--gutter) solid var(--paper);
-  outline: 3px solid var(--ink);
-  outline-offset: calc(-1 * var(--gutter) - 3px);
 }
 
 .logo {
   font-family: var(--title);
   font-weight: 400;
   font-size: clamp(3.2em, 16vw, 6em);
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   color: var(--blood);
-  -webkit-text-stroke: 2px var(--ink);
-  text-shadow: 4px 4px 0 var(--ink), -1px -1px 0 var(--ink);
-  transform: rotate(-4deg);
+  text-shadow: 0 0 24px rgba(200, 16, 46, 0.6), 3px 3px 0 #000;
 }
 
 .tagline {
-  max-width: 300px;
+  max-width: 320px;
   text-align: center;
-  font-weight: 700;
-  background: var(--caption);
-  border: 2.5px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
-  padding: 8px 12px;
-  transform: rotate(1.5deg);
+  font-style: italic;
+  color: #e4d8d6;
 }
 
 #name-input {
   width: 80%;
   max-width: 300px;
   padding: 12px 16px;
-  font-family: var(--letter);
   font-weight: 700;
-  font-size: 1.2em;
+  font-size: 1.1em;
   text-align: center;
-  color: var(--ink);
-  background: #fff;
-  border: 2.5px solid var(--ink);
-  border-radius: 24px;
+  color: var(--text);
+  background: rgba(16, 9, 13, 0.85);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
 }
 
 #start-btn, #continue-btn {
-  font-family: var(--title);
-  font-size: 1.5em;
-  letter-spacing: 0.06em;
-  padding: 8px 34px;
-  border: 3px solid var(--ink);
-  box-shadow: 4px 4px 0 var(--ink);
+  width: 80%;
+  max-width: 300px;
+  font-weight: 800;
+  font-size: 1.15em;
+  letter-spacing: 0.04em;
+  padding: 12px;
+  border-radius: 10px;
 }
-#start-btn { background: var(--blood); color: #fff; transform: rotate(-2deg); }
-#continue-btn { display: none; background: var(--paper); color: var(--ink); transform: rotate(1.5deg); }
-#start-btn:active, #continue-btn:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+#start-btn { background: var(--blood); color: #fff; border: 1px solid #ff4d64; }
+#continue-btn { display: none; background: rgba(16, 9, 13, 0.85); color: var(--text); border: 1px solid var(--edge); }
+#start-btn:active, #continue-btn:active { transform: scale(0.98); }
 
 /* ---------- Panels: stats, phone, map ---------- */
 
@@ -490,10 +444,13 @@ button { font-family: inherit; cursor: pointer; }
   overflow-y: auto;
   padding: 18px;
   z-index: 20;
-  color: var(--ink);
-  background: var(--paper);
-  border: 3px solid var(--ink);
-  box-shadow: 6px 6px 0 var(--ink), 0 0 0 100vmax rgba(0, 0, 0, 0.6);
+  color: var(--text);
+  background: var(--panel-solid);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.65);
+  max-width: 640px;
+  margin: 0 auto;
 }
 
 #status-panel h3, #phone-panel h3, #map-panel h3 {
@@ -502,45 +459,45 @@ button { font-family: inherit; cursor: pointer; }
   font-size: 2em;
   letter-spacing: 0.05em;
   color: var(--blood);
-  -webkit-text-stroke: 1px var(--ink);
-  text-shadow: 2px 2px 0 var(--ink);
 }
 
 .close-btn {
   align-self: flex-end;
-  font-family: var(--title);
-  font-size: 1.1em;
-  letter-spacing: 0.05em;
-  color: #fff;
-  background: var(--ink);
+  font-weight: 700;
+  color: var(--text);
+  background: var(--edge);
   border: none;
-  padding: 5px 14px;
-  transform: rotate(2deg);
+  border-radius: 6px;
+  padding: 6px 14px;
 }
 
 .stat-bar {
-  height: 16px;
-  background: #fff;
-  border: 2px solid var(--ink);
+  height: 12px;
+  background: #2a1a20;
+  border-radius: 6px;
   overflow: hidden;
 }
 .stat-fill { height: 100%; width: 0%; background: var(--blood); transition: width 0.3s; }
-.stat-fill.energy { background: #2a6a8b; }
-.stat-fill.affection { background: #6a3fb5; }
-.stat-fill.suspicion { background: #3a3a3a; }
+.stat-fill.energy { background: #2f86b3; }
+.stat-fill.affection { background: #8a5ad6; }
+.stat-fill.suspicion { background: #9a9a9a; }
 
 #map-locations { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.map-loc { border-left-width: 2.5px; font-size: 1.05em; }
+.map-loc { font-size: 1.05em; }
 
 #contacts { display: flex; flex-direction: column; gap: 14px; }
-.contact .tier { color: #5a2fa0; }
-.contact .where { color: #555; font-size: 0.85em; margin-top: 4px; }
+.contact .tier { color: #b48cf0; }
+.contact .where { color: var(--muted); font-size: 0.85em; margin-top: 4px; }
 
 /* ---------- Wide screens ---------- */
-/* The portrait is centred, so bubbles float in the margins beside it and
-   the choices stay a readable width. */
+@media (min-width: 760px) {
+  #hud-buttons { width: auto; }
+  #stage { margin-top: 56px; }
+  #toasts { top: 56px; }
+  #line { font-size: 1.1em; }
+}
+/* Side-by-side choices on wide screens keep the stage tall */
 @media (min-width: 760px) and (min-aspect-ratio: 1/1) {
-  .bubble { max-width: 34%; }
-  .bubble.note, .bubble.sticker { max-width: 34%; }
-  #choices { max-width: 680px; margin: 0 auto; }
+  #choices { display: grid; grid-template-columns: 1fr 1fr; max-height: 30vh; max-height: 30dvh; }
+  #game.reading #choices { display: none; }
 }

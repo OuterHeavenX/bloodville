@@ -75,11 +75,12 @@ intimate_nyx(game) {
 }
 ```
 
-### How text is shown (comic style)
-- **Narration** becomes yellow caption boxes.
-- **Anything in "double quotes"** becomes a speech bubble with the speaker's name tag. Use straight `"` quotes, escaped as `\"` inside the string.
-- **A note in brackets at the very end** listing stat changes, like `(+5 affection with Nyx, +20 blood)`, becomes a red sticker.
-- Keep each screen to about **120 words** or fewer so it fits on a phone. Split a longer scene into several screens that lead into each other with `action`.
+### How text is shown
+The game looks like a visual novel. The location art fills the screen, the player stands on the left, the `portrait` character stands on the right, and the text appears in a dialogue box underneath them.
+- **Narration** shows in italics with no name.
+- **Anything in "double quotes"** is spoken. It shows with the `speaker`'s name above the box, and that character is lit up while the other dims. Curly quotes “ ” work too.
+- **A note in brackets at the very end** listing stat changes, like `(+5 affection with Nyx, +20 blood)`, shows as a red badge under the last line.
+- Text is split into pages of about 190 characters at sentence ends, and the player taps to go on. Keep each screen to about **120 words** or fewer, and split longer moments into several scenes that lead into each other with `action`.
 - Don't use single quotes for dialogue. They show as narration.
 
 ### Choice fields you can use

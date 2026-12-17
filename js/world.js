@@ -750,7 +750,7 @@ EVENTS.push(
     blockedBy: ["caseOpen"],
     chance: 1,
     setFlags: ["caseOpen"],
-    speaker: "",
+    speaker: "Malrik",
     portrait: "mira",
     text: "Malrik lowers the newspaper so you can see the front page. STUDENT FOUND DRAINED IN BLOODVILLE GRAVEYARD. A photo of a smiling girl, Mira Kell, and below it a detective's name: Harrow. \"Tell me,\" Malrik says quietly, \"that this has nothing to do with you.\"",
     choices: [

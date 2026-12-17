@@ -386,24 +386,27 @@ function showSystem(text, portrait) {
 }
 
 // ---------- Scene rendering ----------
+// The screen is a visual-novel stage: the location art fills it, the
+// characters stand on the stage (you on the left, whoever you're with on the
+// right), and the dialogue dock sits underneath them, never over them.
 
-// Set up the panel: background colour, the location's art (unless
-// opts.noArt) and the time-of-day tint. opts.establishing marks a
-// location's main scene: the art is the hero and any portrait becomes an
-// inset panel over it. Everywhere else a portrait is a full close-up.
+// Set up the background: colour, the location's art (unless opts.noArt)
+// and the time-of-day tint. Clears the characters off the stage.
+// opts.establishing marks a location's main scene.
 function showScene(bg = "#111", opts = {}) {
   const scene = document.getElementById("scene");
   scene.style.backgroundColor = bg;
-  scene.innerHTML = "";
   scene.dataset.time = game.time.toLowerCase();
-  scene.classList.toggle("establishing", !!opts.establishing);
   const art = opts.noArt ? null : locations[game.location]?.art;
+  document.getElementById("stage").innerHTML = "";
+  stageOpts = opts;
+  if (scene.dataset.art === (art || "") && (!art || scene.classList.contains("has-art"))) return;
   scene.classList.remove("has-art");
   scene.style.backgroundImage = "";
   scene.dataset.art = art || "";
   if (art) {
     // Only switch to the art once it has loaded, so a missing file falls
-    // back to the plain panel instead of an empty one.
+    // back to the plain colour instead of an empty screen.
     const img = new Image();
     img.onload = () => {
       if (scene.dataset.art !== art) return; // the scene changed meanwhile
@@ -414,15 +417,59 @@ function showScene(bg = "#111", opts = {}) {
     img.src = art;
   }
 }
+let stageOpts = {};
 
+// Who a portrait shows, for the name box.
+const PORTRAIT_NAMES = {
+  stepmom: "Vespera", dad: "Malrik", sable: "Sable", nyx: "Nyx",
+  harrow: "Detective Harrow", townsfolk: "Townsfolk", corvin: "Corvin Ashe",
+  ren: "Ren", mira: "Mira Kell", vendor: "Blood vendor", admirer: "Student",
+  fortune_teller: "Fortune teller", councilwoman: "Councilwoman"
+};
+
+function portraitName(key) {
+  if (!key) return "";
+  if (key.startsWith("protagonist")) return game.name || "You";
+  return PORTRAIT_NAMES[key.replace(/_(happy|sad|crying|angry|annoyed|laughing)$/, "")] || "";
+}
+
+// The cut-out version of a portrait (sprites/<same name>.webp). Falls back
+// to the original picture, faded at the edges, if there isn't one.
+function spriteSrc(key) {
+  const file = portraits[key].split("/").pop().replace(/\.\w+$/, "");
+  return `sprites/${file}.webp`;
+}
+
+// Put a character on the stage. side: "left" (you) or "right" (others).
 function showPortrait(key, side = "right") {
   if (!portraits[key]) return;
+  const stage = document.getElementById("stage");
+  stage.querySelectorAll(`.sprite.${side}`).forEach(el => el.remove());
   const img = document.createElement("img");
-  img.src = portraits[key];
-  img.className = `character-portrait ${side}`;
-  img.alt = "";
-  img.onerror = () => img.remove(); // hide missing images instead of a broken icon
-  document.getElementById("scene").appendChild(img);
+  img.className = `sprite ${side}`;
+  img.alt = portraitName(key);
+  img.dataset.name = portraitName(key);
+  img.src = spriteSrc(key);
+  img.onerror = () => {
+    if (img.dataset.fallback) return img.remove();
+    img.dataset.fallback = "1";
+    img.classList.add("boxed");
+    img.src = portraits[key];
+  };
+  stage.appendChild(img);
+}
+
+// Fill the stage before a moment is shown: you always stand on the left,
+// and at a location's main scene the first person who's there stands on
+// the right.
+function castStage() {
+  const stage = document.getElementById("stage");
+  if (stageOpts.noCast) return;
+  if (!stage.querySelector(".sprite.left")) showPortrait("protagonist", "left");
+  if (stageOpts.establishing && !stage.querySelector(".sprite.right")) {
+    const here = presentCharacters()[0];
+    if (here) showPortrait(portraitFor(here), "right");
+  }
 }
 
 // Choices the engine always offers, depending on where you are.
@@ -446,10 +493,11 @@ function systemChoices() {
   return extra;
 }
 
-// Show a moment: its text as comic captions and bubbles, and its choices.
-// opts.event marks an event (the speaker's tag gets a warning style).
+// Show a moment: its text in the dialogue box, a page at a time, then its
+// choices. opts.event marks an event (the name box gets a warning style).
 function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
-  renderComic(speaker, text, flushNotes(), opts);
+  castStage();
+  flushNotes().forEach(toast);
   const box = document.getElementById("choices");
   box.innerHTML = "";
   // Feeding, people and work go first so they're visible without
@@ -470,14 +518,14 @@ function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
     btn.onclick = () => handleChoice(c);
     box.appendChild(btn);
   });
-  fitComicLayer();
+  showText(speaker, text, opts);
 }
 
-// ---------- Comic text ----------
+// ---------- Dialogue text ----------
 
-// Split a text into comic pieces: narration becomes captions, anything in
-// double quotes becomes a speech bubble, and a stat summary in brackets at
-// the very end, like "(+4 affection)", becomes a sticker.
+// Split a text into pieces: narration, anything in double quotes (spoken),
+// and a stat summary in brackets at the very end, like "(+4 affection)",
+// which is shown as a badge.
 function parseComicText(text) {
   let body = (text || "").trim();
   let sticker = null;
@@ -502,71 +550,98 @@ function parseComicText(text) {
   return { parts, sticker };
 }
 
-// A small stable number from a string, so layouts don't jump on re-render.
-function textHash(str) {
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-  return Math.abs(h);
-}
+const PAGE_CHARS = 190; // about four lines in the box on a phone
 
-const TILTS = [-1.6, 1.2, -0.8, 1.8, -1.2, 0.6];
-
-function renderComic(speaker, text, notes, opts) {
-  const layer = document.getElementById("comic");
-  layer.innerHTML = "";
-  const { parts, sticker } = parseComicText(text);
-  const items = notes.map(t => ({ type: "note", text: t }));
-  items.push(...parts);
-  if (sticker) items.push({ type: "sticker", text: sticker });
-
-  // Who gets the name tag: the first speech bubble, or else the first caption.
-  const tagged = items.find(i => i.type === "speech") || items.find(i => i.type === "caption");
-  const dense = (text || "").length > 260;
-  const seed = textHash(text || "");
-  let side = seed % 2 ? "left" : "right";
-
-  items.forEach((item, i) => {
-    const el = document.createElement("div");
-    // Notes sit top right like "Later..." captions; everything else
-    // alternates sides so the text floats around the panel.
-    let itemSide = "right";
-    if (item.type !== "note") {
-      side = side === "left" ? "right" : "left";
-      itemSide = side;
-    }
-    el.className = `bubble ${item.type} ${itemSide}` + (dense ? " dense" : "");
-    el.style.setProperty("--tilt", `${TILTS[(seed + i) % TILTS.length]}deg`);
-    el.style.setProperty("--nudge", `${(seed >> (i % 8)) % 7}%`);
-    el.style.animationDelay = `${i * 0.12}s`;
-
-    if (item.type === "sticker") {
-      const inner = document.createElement("span");
-      inner.textContent = item.text;
-      el.appendChild(inner);
-    } else {
-      const p = document.createElement("p");
-      p.textContent = item.text;
-      el.appendChild(p);
-    }
-
-    if (item === tagged && (speaker || opts.event)) {
-      const tag = document.createElement("span");
-      tag.className = "name-tag" + (opts.event ? " event" : "");
-      tag.textContent = opts.event ? `\u26a0 ${speaker || "!"}` : speaker;
-      el.appendChild(tag);
-      el.classList.add("has-tag");
-    }
-    layer.appendChild(el);
+// Cut a long piece into pages at sentence ends.
+function paginate(text) {
+  const sentences = text.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [text];
+  const pages = [];
+  let cur = "";
+  sentences.forEach(sn => {
+    if (cur && (cur + sn).length > PAGE_CHARS) { pages.push(cur.trim()); cur = ""; }
+    cur += sn;
   });
-  layer.scrollTop = 0;
+  if (cur.trim()) pages.push(cur.trim());
+  return pages;
 }
 
-// Keep the floating text above the choices, however many there are.
-function fitComicLayer() {
-  const dock = document.getElementById("dialogue");
-  document.getElementById("comic").style.bottom = `${dock.offsetHeight + 4}px`;
+const talk = { pages: [], index: 0, sticker: null };
+
+function showText(speaker, text, opts) {
+  const { parts, sticker } = parseComicText(text);
+  const rightName = document.querySelector("#stage .sprite.right")?.dataset.name || "";
+  // Lines in quotes are said by the scene's speaker, or else by whoever is
+  // standing on the right.
+  const voice = speaker || rightName;
+  talk.pages = [];
+  parts.forEach(part => paginate(part.text).forEach(page => talk.pages.push({
+    text: page,
+    speech: part.type === "speech",
+    name: part.type === "speech" ? voice : ""
+  })));
+  if (!talk.pages.length) talk.pages.push({ text: "", speech: false, name: "" });
+  talk.index = 0;
+  talk.sticker = sticker;
+  talk.event = !!opts.event;
+  talk.eventName = speaker;
+  showPage();
 }
-window.addEventListener("resize", fitComicLayer);
+
+function showPage() {
+  const page = talk.pages[talk.index];
+  const last = talk.index >= talk.pages.length - 1;
+  const nameBox = document.getElementById("namebox");
+  const name = talk.event && talk.index === 0 ? `\u26a0 ${page.name || talk.eventName || "!"}` : page.name;
+  nameBox.textContent = name;
+  nameBox.className = (name ? "show" : "") + (talk.event && talk.index === 0 ? " event" : "");
+  const line = document.getElementById("line");
+  line.textContent = page.text;
+  line.className = page.speech ? "speech" : "narration";
+  const sticker = document.getElementById("sticker");
+  sticker.textContent = last && talk.sticker ? talk.sticker : "";
+  sticker.className = last && talk.sticker ? "show" : "";
+  document.getElementById("game").classList.toggle("reading", !last);
+  document.getElementById("textbox").scrollTop = 0;
+  // Light up whoever is talking; the other one steps back a little.
+  document.querySelectorAll("#stage .sprite").forEach(sp => {
+    sp.classList.toggle("speaking", page.speech && sp.dataset.name === page.name);
+    sp.classList.toggle("listening", page.speech && !!page.name && sp.dataset.name !== page.name);
+  });
+}
+
+function nextPage() {
+  if (talk.index < talk.pages.length - 1) {
+    talk.index += 1;
+    showPage();
+  }
+}
+
+function skipPages() {
+  talk.index = talk.pages.length - 1;
+  showPage();
+}
+
+// Time passing, check results and warnings: small pop-ups under the HUD.
+function toast(text) {
+  const holder = document.getElementById("toasts");
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  holder.appendChild(el);
+  setTimeout(() => el.classList.add("gone"), 4200);
+  setTimeout(() => el.remove(), 4800);
+}
+
+document.getElementById("textbox").addEventListener("click", e => {
+  if (e.target.id === "skip-btn") skipPages(); else nextPage();
+});
+document.getElementById("stage").addEventListener("click", nextPage);
+document.addEventListener("keydown", e => {
+  if ((e.key === " " || e.key === "Enter") && document.getElementById("game").classList.contains("reading")) {
+    e.preventDefault();
+    nextPage();
+  }
+});
 
 // Look a scene up in story.js, then es.js, then scenes.js. Returns null if
 // none has it. A scene in story.js replaces one of the same name further on.

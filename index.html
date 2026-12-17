@@ -8,8 +8,10 @@
 </head>
 <body>
 <div id="game">
-  <!-- The art panel: background colour, portrait, halftone and ink border -->
+  <!-- Location art fills the screen, tinted by time of day -->
   <div id="scene"></div>
+  <!-- Characters stand here, above the dialogue dock, never under it -->
+  <div id="stage"></div>
   <div id="hud">
     <div id="time">Day 1 · Morning</div>
     <div id="blood-indicator">Blood 40</div>
@@ -20,9 +22,16 @@
       <button id="menu-btn">Menu</button>
     </div>
   </div>
-  <!-- Captions, speech bubbles and stickers float here, over the art -->
-  <div id="comic" aria-live="polite"></div>
-  <div id="dialogue">
+  <!-- Time passing, check results and warnings pop up here -->
+  <div id="toasts" aria-live="polite"></div>
+  <div id="dock">
+    <div id="textbox" aria-live="polite">
+      <div id="namebox"></div>
+      <p id="line"></p>
+      <div id="sticker"></div>
+      <button id="skip-btn" aria-label="Show all text">&raquo;</button>
+      <span id="advance" aria-hidden="true">&#9660;</span>
+    </div>
     <div id="choices"></div>
   </div>
 </div>

@@ -47,7 +47,7 @@ const FEEDING_SOURCES = {
       text: "Lure someone somewhere quiet to feed",
       time: 1,
       require: { time: ["Evening", "Night"] },
-      check: { stat: "charm", target: 12, hungerPenalty: 10 },
+      check: { stat: "charm", target: 12, hungerPenalty: 10, reputationMatters: true },
       success: {
         effect: { blood: 25, charm: 2 },
         text: "A few words, a look held a moment too long, and they follow you into the dark. Afterwards they remember only a pleasant dizziness. (+25 blood, +2 charm)"
@@ -61,41 +61,68 @@ const FEEDING_SOURCES = {
 });
 
 // Paid work, offered at each location. Pay goes up with the stat named in
-// payStat (half a dollar per point), and each shift raises that stat a little.
+// payStat (half a dollar per point), and each shift raises that stat by 1.
+// minReputation: locked below this. maxReputation: locked above this (shady
+// work nobody respectable gets offered). reputation: change per shift.
 const JOBS = {
-  market: {
+  market: [{
     text: "Haul crates for the stallholders",
     times: ["Evening", "Night"],
     energy: 15,
     pay: 25,
     payStat: "strength",
     result: "Crates of things you don't ask about, carried through alleys that smell of rust. The stallholders pay in crumpled notes."
-  },
-  college: {
+  }, {
+    text: "Collect debts for the blood brokers",
+    times: ["Night"],
+    energy: 20,
+    pay: 45,
+    payStat: "strength",
+    maxReputation: 29,
+    reputation: -3,
+    result: "The brokers only hire people with nothing left to lose. You knock on doors, and people pay. Word gets around about who's collecting."
+  }],
+  college: [{
     text: "Tutor first-years in the night library",
     times: ["Evening", "Night"],
     energy: 10,
     pay: 25,
     payStat: "charm",
+    minReputation: 30,
+    reputation: 2,
     result: "Three nervous first-years and a stack of anatomy notes. They hang on your every word, and you try not to stare at their necks."
-  },
-  graveyard: {
+  }],
+  graveyard: [{
     text: "Dig graves for the caretaker",
     times: ["Night"],
     energy: 20,
     pay: 30,
     payStat: "strength",
+    minReputation: 15,
+    reputation: 2,
     result: "The old caretaker never asks why you only work at night. The soil is cold and heavy and the pay is fair."
-  },
-  schoolyard: {
+  }],
+  schoolyard: [{
     text: "Run errands for the groundskeeper",
     times: ["Morning", "Afternoon"],
     energy: 10,
     pay: 15,
     payStat: "charm",
+    reputation: 2,
     result: "Deliveries, a broken gate, a lost key. The daylight makes your skin itch, but it's honest money."
-  }
+  }]
 };
+
+// What the town thinks of you, from reputation. modifier changes affection
+// gains (multiplied by each character's reputationTaste) and, x5, the odds
+// of checks with reputationMatters.
+const REPUTATION_TIERS = [
+  { min: 0, name: "Notorious", modifier: -2 },
+  { min: 10, name: "Whispered about", modifier: -1 },
+  { min: 30, name: "Unremarkable", modifier: 0 },
+  { min: 60, name: "Respected", modifier: 1 },
+  { min: 80, name: "Admired", modifier: 2 }
+];
 
 // Affection levels. A character's level is the highest one their affection
 // has reached.
@@ -124,6 +151,11 @@ const CHARACTERS = {
     portrait: "stepmom",
     happyPortrait: "stepmom_happy",
     affection: 25,
+    reputationTaste: 1,   // 1 = cares what people think, -1 = likes a dark reputation, 0 = doesn't care
+    reputationLines: {
+      low: "Vespera hesitates. \"The neighbours have been saying things about you. I told them they're wrong. They are wrong, aren't they?\"",
+      high: "Vespera beams. \"Mrs. Hale stopped me at the market to say how polite you are. I nearly fainted.\""
+    },
     schedule: { Morning: "home", Evening: "home" },
     lines: {
       low: [
@@ -142,6 +174,11 @@ const CHARACTERS = {
     portrait: "dad",
     happyPortrait: "dad",
     affection: 5,
+    reputationTaste: 2,
+    reputationLines: {
+      low: "Malrik doesn't look up. \"I've had three phone calls about you this week. This family has a name in this town. Don't make me regret giving you mine.\"",
+      high: "Malrik nods at you. \"The council mentioned you. Favourably.\" It's the warmest thing he's ever said."
+    },
     schedule: { Morning: "home", Night: "home" },
     lines: {
       low: [
@@ -160,6 +197,11 @@ const CHARACTERS = {
     portrait: "sable",
     happyPortrait: "sable",
     affection: 10,
+    reputationTaste: 1,
+    reputationLines: {
+      low: "Sable steps away from you as her friends walk past. \"Don't. Not here. Do you know what people are saying?\"",
+      high: "Sable waves you over in front of her friends, like being seen with you is a good thing now."
+    },
     schedule: { Afternoon: "schoolyard", Evening: "college" },
     lines: {
       low: [
@@ -178,6 +220,11 @@ const CHARACTERS = {
     portrait: "nyx",
     happyPortrait: "nyx_happy",
     affection: 15,
+    reputationTaste: -1,
+    reputationLines: {
+      low: "Nyx's eyes light up. \"Everyone's scared of you now. I think it suits you.\"",
+      high: "Nyx wrinkles her nose. \"Everyone likes you now. It's boring. You used to be interesting.\""
+    },
     schedule: { Afternoon: "home", Night: "graveyard" },
     lines: {
       low: [

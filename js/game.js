@@ -38,7 +38,7 @@ const DEFAULTS = {
   money: 120,
   charm: 10,
   strength: 12,
-  reputation: 5,
+  reputation: 20,
   actionPoints: AP_PER_SLOT,
   bloodDays: 0,
   fedToday: false,
@@ -143,7 +143,15 @@ function setStat(stat, value) {
 
 function adjustStat(stat, amount) {
   if (typeof game[stat] !== "number") return;
+  const before = stat === "reputation" ? reputationTier().name : null;
   setStat(stat, game[stat] + amount);
+  if (before && reputationTier().name !== before) {
+    note(`Your reputation has changed: people now see you as ${reputationTier().name.toLowerCase()}.`);
+  }
+}
+
+function reputationTier() {
+  return REPUTATION_TIERS.filter(t => game.reputation >= t.min).pop();
 }
 
 function applyEffects(effect) {
@@ -345,8 +353,7 @@ function systemChoices() {
     const ch = CHARACTERS[id];
     extra.push({ text: `${ch.name} is here (${tierName(id)})`, action: `person:${id}`, person: true, front: true });
   });
-  const job = JOBS[game.location];
-  if (job) extra.push(jobChoice(job));
+  (JOBS[game.location] || []).forEach(job => extra.push(jobChoice(job)));
   if (game.location === "home") {
     extra.push({ text: "Sleep until morning", action: "sleep", system: true });
   }
@@ -439,10 +446,11 @@ function showMissingScene(sceneName) {
 //   result:  text shown after the effect, instead of going to a scene
 //   affection: { characterId: change }
 //   setFlags: ["flagName"], story flags that stay set
-//   require: { stat: minimum, time: ["Evening", "Night"],
+//   require: { stat: minimum, max: { stat: maximum }, time: ["Evening", "Night"],
 //              affection: { characterId: minimum }, flags: ["flagName"] }.
 //            If not met, the button is greyed out with the reason
-//   check:   { stat, target, hungerBonus, hungerPenalty }, a chance roll.
+//   check:   { stat, target, hungerBonus, hungerPenalty, reputationMatters },
+//            a chance roll.
 //            Then success / fail: { effect, text, action } say what happens
 
 function handleChoice(choice) {
@@ -500,6 +508,14 @@ function choiceStatus(choice) {
       }
     } else if (key === "flags") {
       if (!req.flags.every(f => game.flags[f])) return { ok: false, reason: "not yet" };
+    } else if (key === "max") {
+      for (const stat of Object.keys(req.max)) {
+        if (game[stat] > req.max[stat]) {
+          return { ok: false, reason: stat === "reputation"
+            ? "your reputation is too clean for this"
+            : `needs ${STAT_LABELS[stat] || stat} ${req.max[stat]} or less` };
+        }
+      }
     } else if (key === "time") {
       if (!req.time.includes(game.time)) {
         return { ok: false, reason: `only in the ${req.time.join(" or ").toLowerCase()}` };
@@ -518,6 +534,7 @@ function choiceStatus(choice) {
 function checkChance(check) {
   let chance = 50 + ((game[check.stat] || 0) - check.target) * 3;
   if (isHungry()) chance += (check.hungerBonus || 0) - (check.hungerPenalty || 0);
+  if (check.reputationMatters) chance += reputationTier().modifier * 5;
   return Math.round(Math.max(5, Math.min(95, chance)));
 }
 
@@ -599,28 +616,58 @@ function showPerson(id, text, happy) {
   ]);
 }
 
+// How a character's opinion of your reputation shifts affection gains.
+function reputationShift(id) {
+  return reputationTier().modifier * (CHARACTERS[id].reputationTaste || 0);
+}
+
+function affectionGain(id, base) {
+  return Math.max(0, base + reputationShift(id));
+}
+
+function reputationNote(id) {
+  const shift = reputationShift(id);
+  return shift ? `, ${signed(shift)} from your reputation` : "";
+}
+
+function signed(n) {
+  return n >= 0 ? `+${n}` : `${n}`;
+}
+
+// What a character says about your reputation, only at the extremes.
+function reputationReaction(id) {
+  const lines = CHARACTERS[id].reputationLines;
+  if (!lines) return null;
+  const mod = reputationTier().modifier;
+  if (mod <= -2) return lines.low;
+  if (mod >= 1) return lines.high;
+  return null;
+}
+
 const ParamActions = {
   person(id) {
     if (!CHARACTERS[id]) return showMissingScene(`person:${id}`);
     const ch = CHARACTERS[id];
-    showPerson(id, `${ch.name} is here. (${tierName(id)}, ${getAffection(id)} affection)`);
+    const status = `(${tierName(id)}, ${getAffection(id)} affection)`;
+    showPerson(id, `${reputationReaction(id) || `${ch.name} is here.`} ${status}`);
   },
 
   talk(id) {
     const ch = CHARACTERS[id];
-    const gain = TALK_GAIN + Math.floor(game.charm / 10);
+    const gain = affectionGain(id, TALK_GAIN + Math.floor(game.charm / 10));
     game.relationships[id].lastTalkDay = game.day;
     const close = getAffection(id) >= AFFECTION_TIERS[2].min;
     const line = Story.random(close ? ch.lines.high : ch.lines.low);
     changeAffection(id, gain);
-    showPerson(id, `${line} (+${gain} affection)`, true);
+    showPerson(id, `${line} (${signed(gain)} affection${reputationNote(id)})`, gain > 0);
   },
 
   gift(id) {
     const ch = CHARACTERS[id];
     game.relationships[id].lastTalkDay = game.day;
-    changeAffection(id, GIFT_GAIN);
-    showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (+${GIFT_GAIN} affection)`, true);
+    const gain = affectionGain(id, GIFT_GAIN);
+    changeAffection(id, gain);
+    showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (${signed(gain)} affection${reputationNote(id)})`, true);
   },
 
   feedFrom(id) {
@@ -640,15 +687,24 @@ function jobPay(job) {
 
 function jobChoice(job) {
   const pay = jobPay(job);
-  const statLabel = STAT_LABELS[job.payStat] || job.payStat;
+  const statLabel = (STAT_LABELS[job.payStat] || job.payStat).toLowerCase();
+  const require = { time: job.times, energy: job.energy };
+  if (job.minReputation) require.reputation = job.minReputation;
+  if (job.maxReputation !== undefined) require.max = { reputation: job.maxReputation };
+  const effect = { energy: -job.energy, money: pay, [job.payStat]: 1 };
+  const summary = [`+$${pay}`, `-${job.energy} energy`, `+1 ${statLabel}`];
+  if (job.reputation) {
+    effect.reputation = job.reputation;
+    summary.push(`${signed(job.reputation)} reputation`);
+  }
   return {
     text: `Work: ${job.text} (+$${pay})`,
     time: 1,
     work: true,
     front: true,
-    require: { time: job.times, energy: job.energy },
-    effect: { energy: -job.energy, money: pay, [job.payStat]: 1 },
-    result: `${job.result} (+$${pay}, -${job.energy} energy, +1 ${statLabel.toLowerCase()})`
+    require,
+    effect,
+    result: `${job.result} (${summary.join(", ")})`
   };
 }
 
@@ -671,7 +727,7 @@ function updateStatsPanel() {
     <p><b>Money:</b> $${game.money}</p>
     <p><b>Charm:</b> ${game.charm}</p>
     <p><b>Strength:</b> ${game.strength}</p>
-    <p><b>Reputation:</b> ${game.reputation}</p>
+    <p><b>Reputation:</b> ${game.reputation} (${reputationTier().name})</p>
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
     <p style="color:#ff4d4d;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
     <p style="color:#888;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>

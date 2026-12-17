@@ -113,13 +113,15 @@ function portraitFor(id, mood) {
 
 // art: background image for every scene at that location. It's tinted by
 // time of day in the CSS, so one picture covers morning to night.
+// focus: how far across the picture (0% left, 100% right) to keep in view
+// when a tall phone screen only shows a slice of it.
 const locations = {
-  home: { name: "Home", bg: "#1a0f0f", scene: "homeMorning", art: "backgrounds/home.jpg" },
-  college: { name: "Bloodville College", bg: "#0f1a2a", scene: "college", art: "backgrounds/college.jpg" },
-  schoolyard: { name: "School Yard", bg: "#1a2a1a", scene: "schoolyard", art: "backgrounds/schoolyard.jpg" },
-  graveyard: { name: "Graveyard", bg: "#0a0a12", scene: "graveyard", art: "backgrounds/graveyard.jpg" },
-  market: { name: "Dark Market", bg: "#2a1a0a", scene: "market", art: "backgrounds/market.jpg" },
-  friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse", art: "backgrounds/friendshouse.jpg" }
+  home: { name: "Home", bg: "#1a0f0f", scene: "homeMorning", art: "backgrounds/home.jpg", focus: "48%" },
+  college: { name: "Bloodville College", bg: "#0f1a2a", scene: "college", art: "backgrounds/college.jpg", focus: "50%" },
+  schoolyard: { name: "School Yard", bg: "#1a2a1a", scene: "schoolyard", art: "backgrounds/schoolyard.jpg", focus: "50%" },
+  graveyard: { name: "Graveyard", bg: "#0a0a12", scene: "graveyard", art: "backgrounds/graveyard.jpg", focus: "58%" },
+  market: { name: "Dark Market", bg: "#2a1a0a", scene: "market", art: "backgrounds/market.jpg", focus: "72%" },
+  friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse", art: "backgrounds/friendshouse.jpg", focus: "27%" }
 };
 
 
@@ -381,6 +383,7 @@ function showScene(bg = "#111", opts = {}) {
     img.onload = () => {
       if (scene.dataset.art !== art) return; // the scene changed meanwhile
       scene.style.backgroundImage = `url("${art}")`;
+      scene.style.backgroundPosition = `${locations[game.location]?.focus || "50%"} center`;
       scene.classList.add("has-art");
     };
     img.src = art;

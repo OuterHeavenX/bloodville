@@ -15,6 +15,8 @@ const MAX_BLOOD_DAYS = 3;     // days without feeding before a frenzy
 const SLEEP_ENERGY = 50;      // energy regained sleeping at home
 const COLLAPSE_ENERGY = 20;   // energy regained when the night ends elsewhere
 const REST_ENERGY = 15;
+const SUSPICION_DECAY = 2;    // Harrow's suspicion fades a little each quiet day
+const FRENZY_SUSPICION = 20;
 
 // Allowed range for each stat. Effects are clamped to these.
 const STAT_RANGES = {
@@ -24,6 +26,7 @@ const STAT_RANGES = {
   charm: [0, 100],
   strength: [0, 100],
   reputation: [0, 100],
+  suspicion: [0, 100],
   actionPoints: [0, AP_PER_SLOT],
   bloodDays: [0, 99]
 };
@@ -39,6 +42,7 @@ const DEFAULTS = {
   charm: 10,
   strength: 12,
   reputation: 20,
+  suspicion: 0,       // how sure Detective Harrow is that you're his killer
   actionPoints: AP_PER_SLOT,
   bloodDays: 0,
   fedToday: false,
@@ -47,7 +51,8 @@ const DEFAULTS = {
   flags: {},          // story flags, set with setFlags on a choice
   relationships: {},  // filled from CHARACTERS in world.js
   events: {},         // { eventId: { count, lastDay } }
-  pendingEventChecks: [] // "morning" / "arrive", rolled at the next location scene
+  pendingEventChecks: [], // "morning" / "arrive", rolled at the next location scene
+  daily: {}           // { choiceKey: day it was last done }, for once-a-day choices
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -152,6 +157,7 @@ function loadGame() {
   const fresh = freshState();
   Object.assign(game, fresh, data || {});
   game.flags = { ...(data && data.flags) };
+  game.daily = { ...(data && data.daily) };
   // Keep saved relationships and add any characters introduced since.
   game.relationships = fresh.relationships;
   Object.keys(fresh.relationships).forEach(id => {
@@ -257,6 +263,7 @@ function endDay(sleptAtHome) {
   game.fedToday = false;
   adjustStat("blood", -BLOOD_DECAY);
   adjustStat("energy", sleptAtHome ? SLEEP_ENERGY : COLLAPSE_ENERGY);
+  adjustStat("suspicion", -SUSPICION_DECAY);
   note(`Day ${game.day} begins. Your blood thins overnight (-${BLOOD_DECAY}).`);
 
   if (game.bloodDays === MAX_BLOOD_DAYS - 1) {
@@ -322,12 +329,13 @@ const Builtins = {
   frenzy() {
     adjustStat("reputation", -15);
     adjustStat("energy", -20);
+    adjustStat("suspicion", FRENZY_SUSPICION);
     Object.keys(game.relationships).forEach(id => changeAffection(id, -FRENZY_AFFECTION_LOSS, true));
     setStat("blood", 25);
     feed();
     showScene("#3a0000", { noArt: true });
     showPortrait("protagonist_crying", "left");
-    dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
+    dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, +${FRENZY_SUSPICION} suspicion, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
       { text: "Pull yourself together", action: "returnLocation" }
     ]);
     saveGame();
@@ -337,6 +345,12 @@ const Builtins = {
   returnLocation() {
     const loc = locations[game.location];
     runScene(loc ? loc.scene : locations.home.scene);
+  },
+
+  // After a game over: same name, fresh start.
+  restart() {
+    newGame(game.name);
+    runScene(locations.home.scene);
   }
 };
 
@@ -413,6 +427,9 @@ function systemChoices() {
   });
   (JOBS[game.location] || []).forEach(job => extra.push(jobChoice(job)));
   if (game.location === "home") {
+    if (game.flags.caseOpen && !game.flags.caseClosed) {
+      extra.push({ text: "Go over what you know about the Kell case", action: "caseNotes", system: true });
+    }
     extra.push({ text: "Sleep until morning", action: "sleep", system: true });
   }
   return extra;
@@ -454,7 +471,7 @@ function parseComicText(text) {
   let body = (text || "").trim();
   let sticker = null;
   const end = body.match(/\s*\(([^()]*)\)\s*$/);
-  if (end && /[+-]\$?\d|\bAP\b|affection|reputation/i.test(end[1])) {
+  if (end && /[+-]\$?\d|\bAP\b|affection|reputation|suspicion|clues?\b|ending:|game over/i.test(end[1])) {
     sticker = end[1];
     body = body.slice(0, end.index).trim();
   }
@@ -540,9 +557,10 @@ function fitComicLayer() {
 }
 window.addEventListener("resize", fitComicLayer);
 
-// Look a scene up in story.js, then es.js. Returns null if neither has it.
+// Look a scene up in story.js, then es.js, then scenes.js. Returns null if
+// none has it. A scene in story.js replaces one of the same name further on.
 function findScene(name) {
-  for (const book of [window.Story, window.Explicit]) {
+  for (const book of [window.Story, window.Explicit, window.Scenes]) {
     if (!book || typeof book.getScene !== "function") continue;
     const data = book.getScene(name, game);
     if (data) return data;
@@ -574,7 +592,9 @@ function runScene(sceneName) {
     const establishing = sceneName === locations[game.location]?.scene;
     showScene(data.bg || locations[game.location]?.bg || "#111", { establishing });
     if (data.portrait) showPortrait(data.portrait, data.side || "right");
-    dialogue(data.speaker, data.text, data.choices, true);
+    // noSystem: a scene that's its own moment, without the location's
+    // feeding, people and work choices underneath.
+    dialogue(data.speaker, data.text, data.choices, !data.noSystem);
   } else if (Builtins[sceneName]) {
     Builtins[sceneName]();
     return;
@@ -610,6 +630,7 @@ function showMissingScene(sceneName) {
 //   result:  text shown after the effect, instead of going to a scene
 //   affection: { characterId: change }
 //   setFlags: ["flagName"], story flags that stay set
+//   daily:   "someKey", the choice can only be picked once a day
 //   require: { stat: minimum, max: { stat: maximum }, time: ["Evening", "Night"],
 //              affection: { characterId: minimum }, flags: ["flagName"] }.
 //            If not met, the button is greyed out with the reason
@@ -619,6 +640,7 @@ function showMissingScene(sceneName) {
 
 function handleChoice(choice) {
   if (!choiceStatus(choice).ok) return;
+  if (choice.daily) game.daily[choice.daily] = game.day;
   applyOutcome(choice);
   if (choice.time) spendAP(choice.time);
 
@@ -651,7 +673,7 @@ function handleChoice(choice) {
 
 const STAT_LABELS = {
   blood: "Blood", energy: "Energy", money: "Money", charm: "Charm",
-  strength: "Strength", reputation: "Reputation"
+  strength: "Strength", reputation: "Reputation", suspicion: "Suspicion"
 };
 
 function isHungry() {
@@ -661,6 +683,9 @@ function isHungry() {
 // Is the choice available right now? Returns { ok, reason }.
 function choiceStatus(choice) {
   if (choice.disabledReason) return { ok: false, reason: choice.disabledReason };
+  if (choice.daily && game.daily[choice.daily] === game.day) {
+    return { ok: false, reason: "already done today" };
+  }
   const req = choice.require;
   if (!req) return { ok: true };
   for (const key of Object.keys(req)) {
@@ -777,7 +802,17 @@ function changeAffection(id, amount, quiet) {
 
 // Characters whose schedule puts them here right now.
 function presentCharacters() {
-  return Object.keys(CHARACTERS).filter(id => CHARACTERS[id].schedule[game.time] === game.location);
+  return Object.keys(CHARACTERS).filter(id =>
+    knowsCharacter(id) && CHARACTERS[id].schedule[game.time] === game.location);
+}
+
+// Characters with a metFlag only appear once that story flag is set, and
+// disappear for good if their goneFlag is.
+function knowsCharacter(id) {
+  const ch = CHARACTERS[id];
+  if (ch.metFlag && !game.flags[ch.metFlag]) return false;
+  if (ch.goneFlag && game.flags[ch.goneFlag]) return false;
+  return true;
 }
 
 function talkedToday(id) {
@@ -899,6 +934,9 @@ function eventEligible(ev, triggers) {
     if ((game.events[id]?.count || 0) < ev.after[id]) return false;
   }
   if ((ev.blockedBy || []).some(f => game.flags[f])) return false;
+  if (ev.flags && !ev.flags.every(f => game.flags[f])) return false;
+  if (ev.minDay && game.day < ev.minDay) return false;
+  if (ev.minSuspicion !== undefined && game.suspicion < ev.minSuspicion) return false;
   return true;
 }
 
@@ -935,6 +973,7 @@ function showEvent(ev) {
   const log = game.events[ev.id] || (game.events[ev.id] = { count: 0, lastDay: 0 });
   log.count += 1;
   log.lastDay = game.day;
+  (ev.setFlags || []).forEach(f => { game.flags[f] = true; });
   showScene(ev.bg || "#1a0606");
   if (ev.portrait) showPortrait(ev.portrait, ev.side || "right");
   const choices = ev.choices.map(c =>
@@ -1001,6 +1040,8 @@ function updateStatsPanel() {
     <p><b>Charm:</b> ${game.charm}</p>
     <p><b>Strength:</b> ${game.strength}</p>
     <p><b>Reputation:</b> ${game.reputation} (${reputationTier().name})</p>
+    <p><b>Police suspicion:</b> ${game.suspicion}</p><div class="stat-bar"><div class="stat-fill suspicion" style="width:${game.suspicion}%"></div></div>
+    ${game.flags.caseOpen ? `<p><b>The Kell case:</b> ${game.flags.caseClosed ? "closed" : `${caseClues()}/${CASE_CLUES.length} clues`}</p>` : ""}
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
     <p style="color:#c8102e;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
     <p style="color:#555;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>
@@ -1016,7 +1057,7 @@ function openStats() {
 function openPhone() {
   const list = document.getElementById("contacts");
   list.innerHTML = "";
-  Object.keys(CHARACTERS).forEach(id => {
+  Object.keys(CHARACTERS).filter(knowsCharacter).forEach(id => {
     const ch = CHARACTERS[id];
     const where = Object.keys(ch.schedule)
       .map(t => `${t}: ${locations[ch.schedule[t]]?.name || ch.schedule[t]}`).join(", ");

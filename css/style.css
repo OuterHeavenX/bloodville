@@ -526,6 +526,7 @@ button { font-family: inherit; cursor: pointer; }
 .stat-fill { height: 100%; width: 0%; background: var(--blood); transition: width 0.3s; }
 .stat-fill.energy { background: #2a6a8b; }
 .stat-fill.affection { background: #6a3fb5; }
+.stat-fill.suspicion { background: #3a3a3a; }
 
 #map-locations { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
 .map-loc { border-left-width: 2.5px; font-size: 1.05em; }

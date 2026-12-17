@@ -25,11 +25,23 @@
   <!-- Time passing, check results and warnings pop up here -->
   <div id="toasts" aria-live="polite"></div>
   <div id="dock">
+    <!-- One-time tips for new players -->
+    <div id="hint" role="note">
+      <p id="hint-text"></p>
+      <div class="hint-buttons">
+        <button id="hint-off">No more tips</button>
+        <button id="hint-ok">Got it</button>
+      </div>
+    </div>
     <div id="textbox" aria-live="polite">
       <div id="namebox"></div>
       <p id="line"></p>
       <div id="sticker"></div>
-      <button id="skip-btn" aria-label="Show all text">&raquo;</button>
+      <div id="tb-tools">
+        <button id="log-btn" aria-label="History log">Log</button>
+        <button id="auto-btn" aria-label="Auto-play text">Auto</button>
+        <button id="skip-btn" aria-label="Show all text">&raquo;</button>
+      </div>
       <span id="advance" aria-hidden="true">&#9660;</span>
     </div>
     <div id="choices"></div>
@@ -42,6 +54,7 @@
   <input id="name-input" type="text" placeholder="Your name" maxlength="16" aria-label="Your name">
   <button id="start-btn">New Game</button>
   <button id="continue-btn">Continue</button>
+  <button id="load-btn" class="minor">Load / Settings</button>
 </div>
 
 <div id="status-panel">
@@ -53,6 +66,9 @@
 <div id="phone-panel">
   <button class="close-btn" onclick="closePanel('phone-panel')">Close</button>
   <h3>Cellphone</h3>
+  <h4>Messages</h4>
+  <div id="messages"></div>
+  <h4>Contacts</h4>
   <div id="contacts"></div>
 </div>
 
@@ -62,11 +78,32 @@
   <div id="map-locations"></div>
 </div>
 
+<div id="menu-panel">
+  <button class="close-btn" onclick="closePanel('menu-panel')">Close</button>
+  <h3>Menu</h3>
+  <h4>Saves</h4>
+  <p class="muted small">The game also saves itself after every scene; Continue on the title screen picks up from there.</p>
+  <div id="slots"></div>
+  <h4>Settings</h4>
+  <div id="settings"></div>
+  <div class="menu-buttons">
+    <button id="log-open">History log</button>
+    <button id="title-btn">Title screen</button>
+  </div>
+</div>
+
+<div id="log-panel">
+  <button class="close-btn" onclick="closePanel('log-panel')">Close</button>
+  <h3>History</h3>
+  <div id="log-list"></div>
+</div>
+
 <script src="js/story.js"></script>
 <script src="js/es.js"></script>
 <script src="js/scenes.js"></script>
 <script src="js/storylines.js"></script>
 <script src="js/world.js"></script>
 <script src="js/game.js"></script>
+<script src="js/systems.js"></script>
 </body>
 </html>

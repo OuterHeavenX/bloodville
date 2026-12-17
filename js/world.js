@@ -935,3 +935,101 @@ EVENTS.push(
     ]
   }
 );
+
+// ---------- Tips for new players ----------
+// Shown once each, in a card above the dialogue, the first time `when` is
+// true (atLocation: only at a location's main scene). Players can turn
+// them off in Menu > Settings. See systems.js.
+
+const HINTS = [
+  { id: "time", atLocation: true, when: g => true,
+    text: "Each part of the day has three actions: the dots by the clock. Most choices use one, and so does travelling. When they run out, time moves on." },
+  { id: "map", atLocation: true, when: g => g.hints.time,
+    text: "Open the Map to go somewhere else. Every place changes with the time of day, and so do the people you'll find there." },
+  { id: "hunger", when: g => isHungry(),
+    text: "You're hungry. Blood drains every night, and three days without feeding ends in a frenzy. Feed on strangers (risky), buy blood at the market, or ask someone who trusts you." },
+  { id: "people", atLocation: true, when: g => presentCharacters().length > 0,
+    text: "Someone you know is here: their name is in the choices. Spend time with them or bring a gift. Affection unlocks their storyline." },
+  { id: "star", atLocation: true, when: g => Object.keys(STORYLINES).some(id => {
+      const step = STORYLINES[id][arcProgress(id).step];
+      return step && knowsCharacter(id) && getAffection(id) >= step.affection;
+    }),
+    text: "Someone likes you enough for the next step of their story. Look for the \u2605 choice in their menu. Steps open at 20, 40, 60 and 80 affection, a day apart." },
+  { id: "suspicion", atLocation: true, when: g => g.suspicion > 0,
+    text: "Suspicion is how sure Detective Harrow is about you. Messy feeding raises it, quiet days lower it. Stats shows where you stand." },
+  { id: "case", atLocation: true, when: g => g.flags.caseOpen,
+    text: "A murder case is open. Clues turn up around town, and you can go over them at home. With three, you can act." },
+  { id: "reputation", atLocation: true, when: g => g.reputation < 25,
+    text: "Your reputation is slipping. Low reputation brings the police round and closes some doors. Work and good deeds win it back." },
+  { id: "messages", atLocation: true, when: g => g.messages.length > 0,
+    text: "You've got a text. New messages show as a badge on the Phone button." },
+  { id: "saving", atLocation: true, when: g => g.day >= 2,
+    text: "The game saves itself as you go. The Menu has three save slots, settings, and the history log. Log and Auto are on the text box too." }
+];
+
+// ---------- Phone messages ----------
+// Checked every morning; each arrives once, when `when` is true.
+// text can be a function of game. See systems.js.
+
+// A text when someone's next storyline step is ready, one per step.
+const ARC_TEXTS = {
+  vespera: [
+    "Could you give me a hand in the kitchen when you're home? No rush. \u2014V",
+    "I owe you an honest conversation. Come find me when the house is quiet.",
+    "Can't sleep again. If you're up, I'll be downstairs.",
+    "I've been thinking about something. About us. Come home when you can."
+  ],
+  malrik: [
+    "We should talk. Find me.",
+    "Tonight. Just the two of us. Dress for the cold.",
+    "You've earned some answers. Come and ask.",
+    "There's something I've kept for you. Come home."
+  ],
+  sable: [
+    "hey. you free today? I need to get out of the house",
+    "ok I have questions. like a LOT of questions. find me",
+    "bad night. can you come",
+    "roof. later. bring a jacket"
+  ],
+  nyx: [
+    "come find me. I want to show you something. don't make it weird",
+    "I need to ask you something and I need you to not laugh",
+    "if mom asks I'm at a friend's",
+    "I've decided something. come find me."
+  ],
+  harrow: [
+    "Got time for a drink? Off the record.",
+    "I pulled some old files. Thought you'd want to see them.",
+    "We need to have a straight conversation, you and me.",
+    "I have an offer for you. In person."
+  ]
+};
+
+function arcReady(g, id) {
+  const step = STORYLINES[id]?.[arcProgress(id).step];
+  return !!step && knowsCharacter(id) && getAffection(id) >= step.affection && arcProgress(id).lastDay < g.day;
+}
+
+const MESSAGES = [
+  // One message per storyline step, from the person whose story it is.
+  ...Object.keys(ARC_TEXTS).flatMap(id => ARC_TEXTS[id].map((text, step) => ({
+    id: `arc_${id}_${step}`,
+    from: CHARACTERS[id].name,
+    when: g => arcProgress(id).step === step && arcReady(g, id),
+    text
+  }))),
+  { id: "sableDinner", from: "Sable", when: g => g.day >= 2,
+    text: "mom says family dinner is 'not optional' this week. I'm just the messenger" },
+  { id: "renParty", from: "Ren", when: g => g.day >= 3,
+    text: "party at mine, any night this week. bring people. or don't, there'll be plenty" },
+  { id: "harrowCard", from: "Det. Harrow", when: g => g.flags.caseOpen && !g.flags.caseClosed,
+    text: "This is Detective Harrow. You were near the college around the time Mira Kell went missing. I'd like a word. Afternoons, I'm usually at the college." },
+  { id: "vesperaWorry", from: "Vespera", when: g => g.bloodDays >= 2,
+    text: "You looked so pale at breakfast. Please eat something. Whatever that means for you." },
+  { id: "threat1", from: "Unknown number", when: g => g.suspicion >= 40 && !g.flags.caseClosed,
+    text: "Careful. The detective has your face on his wall. People like us can't afford that." },
+  { id: "threat2", from: "Unknown number", when: g => g.suspicion >= 70 && !g.flags.caseClosed,
+    text: "He's close now. Clean up your mess or leave town." },
+  { id: "harrowThanks", from: "Det. Harrow", when: g => g.flags.caseClosed && !g.flags.harrowDead,
+    text: "Kell's file is closed. I don't understand all of it and I don't think I want to. Thank you." }
+];

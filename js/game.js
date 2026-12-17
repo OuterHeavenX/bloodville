@@ -53,7 +53,9 @@ const DEFAULTS = {
   events: {},         // { eventId: { count, lastDay } }
   pendingEventChecks: [], // "morning" / "arrive", rolled at the next location scene
   daily: {},          // { choiceKey: day it was last done }, for once-a-day choices
-  arcs: {}            // { characterId: { step, lastDay } }, storyline progress
+  arcs: {},           // { characterId: { step, lastDay } }, storyline progress
+  messages: [],       // phone texts: { id, from, text, day, read }
+  hints: {}           // tutorial hints already shown
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -277,6 +279,7 @@ function endDay(sleptAtHome) {
   adjustStat("suspicion", -SUSPICION_DECAY);
   note(`Day ${game.day} begins. Your blood thins overnight (-${BLOOD_DECAY}).`);
 
+  window.Sys?.onNewDay();
   if (game.bloodDays === MAX_BLOOD_DAYS - 1) {
     note(`You have gone ${game.bloodDays} days without feeding. One more and you will lose control.`);
   } else if (game.blood <= HUNGER_WARNING && !isFrenzied()) {
@@ -344,6 +347,7 @@ const Builtins = {
     Object.keys(game.relationships).forEach(id => changeAffection(id, -FRENZY_AFFECTION_LOSS, true));
     setStat("blood", 25);
     feed();
+    window.Sys?.sfx("frenzy");
     showScene("#3a0000", { noArt: true });
     showPortrait("protagonist_crying", "left");
     dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, +${FRENZY_SUSPICION} suspicion, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
@@ -400,6 +404,7 @@ function showScene(bg = "#111", opts = {}) {
   const art = opts.noArt ? null : locations[game.location]?.art;
   document.getElementById("stage").innerHTML = "";
   stageOpts = opts;
+  window.Sys?.onScene(opts);
   if (scene.dataset.art === (art || "") && (!art || scene.classList.contains("has-art"))) return;
   scene.classList.remove("has-art");
   scene.style.backgroundImage = "";
@@ -496,6 +501,7 @@ function systemChoices() {
 // Show a moment: its text in the dialogue box, a page at a time, then its
 // choices. opts.event marks an event (the name box gets a warning style).
 function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
+  window.Sys?.beforeDialogue(withSystemChoices);
   castStage();
   flushNotes().forEach(toast);
   const box = document.getElementById("choices");
@@ -607,6 +613,7 @@ function showPage() {
     sp.classList.toggle("speaking", page.speech && sp.dataset.name === page.name);
     sp.classList.toggle("listening", page.speech && !!page.name && sp.dataset.name !== page.name);
   });
+  window.Sys?.onPage(page, last);
 }
 
 function nextPage() {
@@ -730,6 +737,7 @@ function showMissingScene(sceneName) {
 
 function handleChoice(choice) {
   if (!choiceStatus(choice).ok) return;
+  window.Sys?.onChoice(choice);
   if (choice.daily) game.daily[choice.daily] = game.day;
   if (choice.arc) advanceArc(choice.arc);
   applyOutcome(choice);
@@ -858,6 +866,7 @@ function resolveCheck(choice) {
   const chance = checkChance(check);
   const passed = Math.random() * 100 < chance;
   const outcome = (passed ? choice.success : choice.fail) || {};
+  window.Sys?.sfx(passed ? "success" : "fail");
   note(`${STAT_LABELS[check.stat] || check.stat} check (${chance}%): ${passed ? "success" : "failed"}.`);
   applyOutcome(outcome);
   if (isFrenzied()) {
@@ -1107,6 +1116,7 @@ function showEvent(ev) {
   log.count += 1;
   log.lastDay = game.day;
   (ev.setFlags || []).forEach(f => { game.flags[f] = true; });
+  window.Sys?.sfx("alert");
   showScene(ev.bg || "#1a0606");
   if (ev.portrait) showPortrait(ev.portrait, ev.side || "right");
   const choices = ev.choices.map(c =>
@@ -1163,6 +1173,7 @@ function updateHUD() {
   const bloodEl = document.getElementById("blood-indicator");
   bloodEl.textContent = `Blood ${game.blood}`;
   bloodEl.classList.toggle("hungry", hungry);
+  window.Sys?.onHUD();
 }
 
 function updateStatsPanel() {
@@ -1204,6 +1215,7 @@ function openPhone() {
     div.querySelector(".where").textContent = `Usually around: ${where}`;
     list.appendChild(div);
   });
+  window.Sys?.fillMessages();
   document.getElementById("phone-panel").style.display = "flex";
 }
 
@@ -1265,7 +1277,7 @@ document.getElementById("phone-btn").onclick = openPhone;
 document.getElementById("map-btn").onclick = openMap;
 document.getElementById("menu-btn").onclick = () => {
   saveGame();
-  showTitle();
+  if (window.Sys) Sys.openMenu(); else showTitle();
 };
 
 document.getElementById("start-btn").onclick = () => {
@@ -1273,7 +1285,7 @@ document.getElementById("start-btn").onclick = () => {
   const name = document.getElementById("name-input").value.trim() || "Kael";
   newGame(name);
   hideTitle();
-  runScene(locations.home.scene);
+  runScene(findScene("intro") ? "intro" : locations.home.scene);
 };
 
 document.getElementById("continue-btn").onclick = () => {

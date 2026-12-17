@@ -6,6 +6,7 @@ Bloodville - Adult dark fantasy visual novel / life sim. HTML5 mobile-ready vamp
 - `js/story.js` and `js/es.js`: main story and intimate scenes. A scene here replaces one of the same name in the files below.
 - `js/scenes.js`: location scenes and the Kell murder case.
 - `js/storylines.js`: each character's personal storyline.
-- `js/world.js`: feeding, jobs, characters, reputation and random events.
+- `js/world.js`: feeding, jobs, characters, reputation and random events, plus the new-player tips (HINTS) and phone texts (MESSAGES).
+- `js/systems.js`: settings, history log, save slots, auto-play, synthesised sound, tips and phone messages. No story text here.
 - `imagine_images/`: character portraits. `sprites/`: the same pictures cut out (WebP with transparency), used on the stage. A portrait without a sprite falls back to its picture, faded at the edges.
 - `docs/INTIMATE_SCENES.md`: how to write the intimate scenes the storylines lead into.

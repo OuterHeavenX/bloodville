@@ -21,6 +21,35 @@ const Scenes = {
     return Array.isArray(t) ? this.random(t) : t;
   },
 
+  // ---------- Opening (new game only) ----------
+
+  intro(game) {
+    return {
+      noSystem: true,
+      bg: "#0a0507",
+      portrait: "protagonist",
+      side: "left",
+      text: `Bloodville. A college, a graveyard, a market that only opens after dark, and a lot of people minding their own business. You're ${game.name}, and you're a vampire. So is your father, Malrik. Your stepmother Vespera isn't, and neither are her daughters, Sable and Nyx. Somehow, the five of you make it work. Most days.`,
+      choices: [
+        { text: "How does a day work?", action: "intro2" },
+        { text: "Skip, I know how this goes", action: "homeMorning" }
+      ]
+    };
+  },
+
+  intro2(game) {
+    return {
+      noSystem: true,
+      bg: "#0a0507",
+      portrait: "protagonist_annoyed",
+      side: "left",
+      text: "Every day has a morning, an afternoon, an evening and a night, and each lets you do three things. Travel, work, see people, feed. Every night your blood runs thinner. Go three days without feeding and the hunger takes over, and someone always sees. The more people trust you, the easier it gets. And in this town, someone is always watching.",
+      choices: [
+        { text: "Get up", action: "homeMorning" }
+      ]
+    };
+  },
+
   // ---------- Home ----------
 
   downstairs(game) {

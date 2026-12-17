@@ -41,7 +41,7 @@ const DEFAULTS = {
   money: 120,
   charm: 10,
   strength: 12,
-  reputation: 20,
+  reputation: 30,
   suspicion: 0,       // how sure Detective Harrow is that you're his killer
   actionPoints: AP_PER_SLOT,
   bloodDays: 0,
@@ -1235,7 +1235,10 @@ function travelTo(locKey) {
   closePanel("map-panel");
   // Going home is always allowed so the player can't get stranded.
   if (game.energy < TRAVEL_ENERGY && locKey !== "home") {
-    showSystem("You're too exhausted to go anywhere but home. Rest or sleep first.");
+    dialogue("", "You're too exhausted to go anywhere but home. Rest or sleep first.", [
+      { text: "Head home", action: "travel_home" },
+      { text: "Stay here", action: "returnCurrent" },
+    ]);
     return;
   }
   game.location = locKey;

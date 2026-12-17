@@ -47,7 +47,7 @@ const FEEDING_SOURCES = {
       text: "Lure someone somewhere quiet to feed",
       time: 1,
       require: { time: ["Evening", "Night"] },
-      check: { stat: "charm", target: 12, hungerPenalty: 10, reputationMatters: true },
+      check: { stat: "charm", target: 10, hungerPenalty: 10, reputationMatters: true },
       success: {
         effect: { blood: 25, charm: 2 },
         text: "A few words, a look held a moment too long, and they follow you into the dark. Afterwards they remember only a pleasant dizziness. (+25 blood, +2 charm)"

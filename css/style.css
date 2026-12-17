@@ -88,7 +88,7 @@ body {
   color: #fff;
   text-align: center;
 }
-#start-btn {
+#start-btn, #continue-btn {
   background: #8b0000;
   color: #fff;
   padding: 14px 40px;
@@ -129,3 +129,12 @@ body {
   gap: 10px;
   margin-top: 10px;
 }
+#continue-btn { display: none; background: #222; border: 1px solid #8b0000; }
+#blood-indicator { color: #ccc; font-weight: bold; }
+#blood-indicator.hungry { color: #ff4d4d; animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: 0.5; } }
+#notice { color: #d9a441; font-size: 0.9em; font-style: italic; }
+#notice:empty { display: none; }
+.choice.system { border-color: #444; color: #bbb; }
+.map-loc:disabled { opacity: 0.4; }
+.stat-fill.energy { background: #2a6a8b; }

@@ -6,11 +6,21 @@ const Story = {
     return arr[Math.floor(Math.random() * arr.length)];
   },
 
+  // Returns a scene's data, or null if there is no scene with that name.
+  // Helpers (random, getScene, get...) are not scenes.
+  getScene(name, game) {
+    if (!name || name === "random" || name.startsWith("get")) return null;
+    const scene = this[name];
+    return typeof scene === "function" ? scene.call(this, game) : null;
+  },
+
   homeMorning(game) {
     const texts = [
       `You wake to gray light filtering through the curtains. Blood sits at ${game.blood}. The house is already stirring.`,
       `Another cloudy morning in Bloodville. Your body aches for real blood. Energy: ${game.energy}.`,
-      `The ceiling stares back. Three days without feeding and the hunger starts to burn. Today feels heavy.`,
+      game.bloodDays > 0
+        ? `The ceiling stares back. ${game.bloodDays} day${game.bloodDays > 1 ? "s" : ""} without feeding and the hunger starts to burn. Today feels heavy.`
+        : `The ceiling stares back. You fed recently, and for once the hunger is quiet.`,
       `Vespera’s voice drifts from downstairs. Malrik is already awake. You feel the weight of the day.`,
       `Phone buzzes once then goes silent. Outside, the sky is the color of old bruises.`,
       `You sit up slowly. The need to feed is a constant low pulse under your ribs.`

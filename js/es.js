@@ -6,6 +6,13 @@ const Explicit = {
     return arr[Math.floor(Math.random() * arr.length)];
   },
 
+  // Returns a scene's data, or null if there is no scene with that name.
+  getScene(name, game) {
+    if (!name || name === "random" || name.startsWith("get")) return null;
+    const scene = this[name];
+    return typeof scene === "function" ? scene.call(this, game) : null;
+  },
+
   startIntimate(game, character) {
     return {
       speaker: "Her",

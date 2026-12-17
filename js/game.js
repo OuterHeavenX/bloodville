@@ -111,13 +111,15 @@ function portraitFor(id, mood) {
   return mood && portraits[`${base}_${mood}`] ? `${base}_${mood}` : base;
 }
 
+// art: background image for every scene at that location. It's tinted by
+// time of day in the CSS, so one picture covers morning to night.
 const locations = {
-  home: { name: "Home", bg: "#1a0f0f", scene: "homeMorning" },
-  college: { name: "Bloodville College", bg: "#0f1a2a", scene: "college" },
-  schoolyard: { name: "School Yard", bg: "#1a2a1a", scene: "schoolyard" },
-  graveyard: { name: "Graveyard", bg: "#0a0a12", scene: "graveyard" },
-  market: { name: "Dark Market", bg: "#2a1a0a", scene: "market" },
-  friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse" }
+  home: { name: "Home", bg: "#1a0f0f", scene: "homeMorning", art: "backgrounds/home.jpg" },
+  college: { name: "Bloodville College", bg: "#0f1a2a", scene: "college", art: "backgrounds/college.jpg" },
+  schoolyard: { name: "School Yard", bg: "#1a2a1a", scene: "schoolyard", art: "backgrounds/schoolyard.jpg" },
+  graveyard: { name: "Graveyard", bg: "#0a0a12", scene: "graveyard", art: "backgrounds/graveyard.jpg" },
+  market: { name: "Dark Market", bg: "#2a1a0a", scene: "market", art: "backgrounds/market.jpg" },
+  friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse", art: "backgrounds/friendshouse.jpg" }
 };
 
 
@@ -321,7 +323,7 @@ const Builtins = {
     Object.keys(game.relationships).forEach(id => changeAffection(id, -FRENZY_AFFECTION_LOSS, true));
     setStat("blood", 25);
     feed();
-    showScene("#3a0000");
+    showScene("#3a0000", { noArt: true });
     showPortrait("protagonist_crying", "left");
     dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
       { text: "Pull yourself together", action: "returnLocation" }
@@ -358,17 +360,38 @@ function showSystem(text, portrait) {
 
 // ---------- Scene rendering ----------
 
-function showScene(bg = "#111") {
+// Set up the panel: background colour, the location's art (unless
+// opts.noArt) and the time-of-day tint. opts.establishing marks a
+// location's main scene: the art is the hero and any portrait becomes an
+// inset panel over it. Everywhere else a portrait is a full close-up.
+function showScene(bg = "#111", opts = {}) {
   const scene = document.getElementById("scene");
   scene.style.backgroundColor = bg;
   scene.innerHTML = "";
+  scene.dataset.time = game.time.toLowerCase();
+  scene.classList.toggle("establishing", !!opts.establishing);
+  const art = opts.noArt ? null : locations[game.location]?.art;
+  scene.classList.remove("has-art");
+  scene.style.backgroundImage = "";
+  scene.dataset.art = art || "";
+  if (art) {
+    // Only switch to the art once it has loaded, so a missing file falls
+    // back to the plain panel instead of an empty one.
+    const img = new Image();
+    img.onload = () => {
+      if (scene.dataset.art !== art) return; // the scene changed meanwhile
+      scene.style.backgroundImage = `url("${art}")`;
+      scene.classList.add("has-art");
+    };
+    img.src = art;
+  }
 }
 
 function showPortrait(key, side = "right") {
   if (!portraits[key]) return;
   const img = document.createElement("img");
   img.src = portraits[key];
-  img.className = "character-portrait";
+  img.className = `character-portrait ${side}`;
   img.alt = "";
   img.onerror = () => img.remove(); // hide missing images instead of a broken icon
   document.getElementById("scene").appendChild(img);
@@ -545,7 +568,8 @@ function runScene(sceneName) {
   const data = findScene(sceneName);
   if (data) {
     game.lastScene = sceneName;
-    showScene(data.bg || locations[game.location]?.bg || "#111");
+    const establishing = sceneName === locations[game.location]?.scene;
+    showScene(data.bg || locations[game.location]?.bg || "#111", { establishing });
     if (data.portrait) showPortrait(data.portrait, data.side || "right");
     dialogue(data.speaker, data.text, data.choices, true);
   } else if (Builtins[sceneName]) {
@@ -570,7 +594,7 @@ function showMissingScene(sceneName) {
   } else {
     choices.unshift({ text: "Back", action: "returnCurrent" });
   }
-  showScene(locations[game.location]?.bg || "#111");
+  showScene(locations[game.location]?.bg || "#111", { establishing: isLocation });
   dialogue("", `[This scene, ${sceneName}, hasn't been written yet.]`, choices, true);
 }
 

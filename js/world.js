@@ -148,6 +148,7 @@ const FRENZY_AFFECTION_LOSS = 5;   // everyone hears about it
 const CHARACTERS = {
   vespera: {
     name: "Vespera",
+    noFeed: { vesperaTurned: "Vespera has no blood to give now" },  // can't feed from them once this flag is set
     portrait: "stepmom",
     affection: 25,
     reputationTaste: 1,   // 1 = cares what people think, -1 = likes a dark reputation, 0 = doesn't care
@@ -204,7 +205,7 @@ const CHARACTERS = {
       high: "Sable waves you over in front of her friends, like being seen with you is a good thing now."
     },
     reputationMoods: { low: "annoyed", high: "happy" },
-    schedule: { Afternoon: "schoolyard", Evening: "college" },
+    schedule: { Morning: "home", Afternoon: "schoolyard", Evening: "college" },
     lines: {
       low: [
         "Sable raises an eyebrow. \"Are you following me?\" She lets you walk with her anyway.",
@@ -246,6 +247,7 @@ const CHARACTERS = {
   },
   nyx: {
     name: "Nyx",
+    noFeed: { nyxTurned: "Nyx has no blood to give now" },  // can't feed from them once this flag is set
     portrait: "nyx",
     affection: 15,
     reputationTaste: -1,

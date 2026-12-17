@@ -52,7 +52,8 @@ const DEFAULTS = {
   relationships: {},  // filled from CHARACTERS in world.js
   events: {},         // { eventId: { count, lastDay } }
   pendingEventChecks: [], // "morning" / "arrive", rolled at the next location scene
-  daily: {}           // { choiceKey: day it was last done }, for once-a-day choices
+  daily: {},          // { choiceKey: day it was last done }, for once-a-day choices
+  arcs: {}            // { characterId: { step, lastDay } }, storyline progress
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -167,6 +168,7 @@ function loadGame() {
   Object.assign(game, fresh, data || {});
   game.flags = { ...(data && data.flags) };
   game.daily = { ...(data && data.daily) };
+  game.arcs = { ...(data && data.arcs) };
   // Keep saved relationships and add any characters introduced since.
   game.relationships = fresh.relationships;
   Object.keys(fresh.relationships).forEach(id => {
@@ -462,7 +464,7 @@ function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
     const status = choiceStatus(c);
     const btn = document.createElement("button");
     btn.className = "choice" + (c.system ? " system" : "") + (c.feeding ? " feeding" : "") +
-      (c.person ? " person" : "") + (c.work ? " work" : "");
+      (c.person ? " person" : "") + (c.work ? " work" : "") + (c.story ? " story" : "");
     fillChoice(btn, c, status);
     btn.disabled = !status.ok;
     btn.onclick = () => handleChoice(c);
@@ -597,7 +599,10 @@ function runScene(sceneName) {
   }
   const data = findScene(sceneName);
   if (data) {
-    game.lastScene = sceneName;
+    // A noSystem scene is a moment inside a location, so "Continue" and
+    // reloading go back to the location rather than repeating the moment,
+    // unless it says keepAsLast (a game over).
+    if (!data.noSystem || data.keepAsLast) game.lastScene = sceneName;
     const establishing = sceneName === locations[game.location]?.scene;
     showScene(data.bg || locations[game.location]?.bg || "#111", { establishing });
     if (data.portrait) showPortrait(data.portrait, data.side || "right");
@@ -640,6 +645,7 @@ function showMissingScene(sceneName) {
 //   affection: { characterId: change }
 //   setFlags: ["flagName"], story flags that stay set
 //   daily:   "someKey", the choice can only be picked once a day
+//   arc:     "characterId", picking it moves that character's storyline on
 //   require: { stat: minimum, max: { stat: maximum }, time: ["Evening", "Night"],
 //              affection: { characterId: minimum }, flags: ["flagName"] }.
 //            If not met, the button is greyed out with the reason
@@ -650,6 +656,7 @@ function showMissingScene(sceneName) {
 function handleChoice(choice) {
   if (!choiceStatus(choice).ok) return;
   if (choice.daily) game.daily[choice.daily] = game.day;
+  if (choice.arc) advanceArc(choice.arc);
   applyOutcome(choice);
   if (choice.time) spendAP(choice.time);
 
@@ -837,10 +844,14 @@ function showPerson(id, text, mood) {
   const once = gone || (talkedToday(id) ? `already spent time with ${ch.name} today` : null);
   const daysSinceFed = game.day - rel.lastFedDay;
   let feedBlock = gone;
-  if (!gone && daysSinceFed < WILLING_FEED_COOLDOWN) {
+  const noFeed = Object.keys(ch.noFeed || {}).find(f => game.flags[f]);
+  if (!gone && noFeed) {
+    feedBlock = ch.noFeed[noFeed];
+  } else if (!gone && daysSinceFed < WILLING_FEED_COOLDOWN) {
     feedBlock = `${ch.name} needs ${WILLING_FEED_COOLDOWN - daysSinceFed} more day(s) to recover`;
   }
   dialogue(ch.name, text, [
+    ...arcChoices(id),
     { text: "Spend time together", time: 1, action: `talk:${id}`, disabledReason: once },
     { text: `Give a gift ($${GIFT_COST})`, time: 1, action: `gift:${id}`, disabledReason: once,
       require: { money: GIFT_COST }, effect: { money: -GIFT_COST } },
@@ -848,6 +859,44 @@ function showPerson(id, text, mood) {
       disabledReason: feedBlock, require: { affection: { [id]: WILLING_FEED_AFFECTION } } },
     { text: "Leave", action: "returnCurrent" }
   ]);
+}
+
+// ---------- Character storylines (STORYLINES in storylines.js) ----------
+
+function arcProgress(id) {
+  return game.arcs[id] || { step: 0, lastDay: -99 };
+}
+
+function advanceArc(id) {
+  const a = arcProgress(id);
+  game.arcs[id] = { step: a.step + 1, lastDay: game.day };
+}
+
+// The next storyline scene for a character, as a choice in their menu.
+// Locked (with the reason) until affection is high enough, a day has passed
+// since the last one, and the step's own condition is met.
+function arcChoices(id) {
+  const steps = (typeof STORYLINES !== "undefined" && STORYLINES[id]) || [];
+  const a = arcProgress(id);
+  const step = steps[a.step];
+  if (!step) {
+    // Storyline over. After a romance ending, its intimate scene (if es.js
+    // has one) can be revisited, once a day.
+    const scene = game.flags[`romance_${id}`] && typeof intimateScene === "function" && intimateScene(id);
+    return scene ? [{ text: "♥ Spend the night together", time: 1, daily: scene, action: scene, story: true }] : [];
+  }
+  let reason = null;
+  if (getAffection(id) < step.affection) reason = `needs ${step.affection} affection`;
+  else if (a.lastDay === game.day) reason = "another day";
+  else if (step.locked) reason = step.locked(game);
+  return [{
+    text: `★ ${step.title}`,
+    time: 1,
+    arc: id,
+    action: step.scene,
+    story: true,
+    disabledReason: reason
+  }];
 }
 
 // How a character's opinion of your reputation shifts affection gains.

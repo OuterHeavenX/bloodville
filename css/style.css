@@ -383,6 +383,7 @@ button { font-family: inherit; cursor: pointer; }
 .choice.feeding { border-left-color: var(--blood); background: #f9dcd6; }
 .choice.person { border-left-color: #6a3fb5; background: #e6dcf4; }
 .choice.work { border-left-color: #b8862a; background: #f5e6bf; }
+.choice.story { border-left-color: #c2185b; background: #fbe0ec; font-weight: 700; }
 .choice.system { background: #d9d4c6; }
 
 .choice-text { flex: 1 1 auto; }

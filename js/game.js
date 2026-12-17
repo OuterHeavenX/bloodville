@@ -97,7 +97,11 @@ const portraits = {
   nyx_annoyed: "imagine_images/b077818b-6307-424b-8926-423c27618f08.jpg",
   nyx_angry: "imagine_images/5e6b0a1f-3292-4396-9e78-838020d0e392.jpg",
   nyx_laughing: "imagine_images/943ba239-55e1-4841-810a-8faef0fac4e7.jpg",
-  nyx_crying: "imagine_images/a14113d6-1f11-4eeb-ac4f-cce802049233.jpg"
+  nyx_crying: "imagine_images/a14113d6-1f11-4eeb-ac4f-cce802049233.jpg",
+  harrow: "imagine_images/harrow.jpg",
+  harrow_angry: "imagine_images/harrow_angry.jpg",
+  harrow_sad: "imagine_images/harrow_sad.jpg",
+  townsfolk: "imagine_images/townsfolk.jpg"
 };
 
 // Expressions: a character's portrait key plus _happy, _sad, _crying,

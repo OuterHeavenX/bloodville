@@ -273,6 +273,7 @@ const EVENTS = [
     chance: 0.45,
     cooldown: 3,
     speaker: "Detective Harrow",
+    portrait: "harrow",
     text: "A knock at the door, too early. A tired man in a rumpled coat holds up a badge. \"Detective Harrow. There've been some reports about you. Mind if I ask a few questions?\" Behind you, Malrik has gone very still.",
     choices: [
       {
@@ -280,11 +281,13 @@ const EVENTS = [
         check: { stat: "charm", target: 12, reputationMatters: true },
         success: {
           effect: { reputation: 3 },
-          text: "You keep your voice even and your answers boring. Harrow closes his notebook. \"Probably nothing, then.\" He doesn't sound convinced, but he leaves. (+3 reputation)"
+          text: "You keep your voice even and your answers boring. Harrow closes his notebook. \"Probably nothing, then.\" He doesn't sound convinced, but he leaves. (+3 reputation)",
+          portrait: "harrow"
         },
         fail: {
           effect: { reputation: -2 },
-          text: "One answer too quick, one pause too long. Harrow writes something down and underlines it. \"I'll be seeing you.\" (-2 reputation)"
+          text: "One answer too quick, one pause too long. Harrow writes something down and underlines it. \"I'll be seeing you.\" (-2 reputation)",
+          portrait: "harrow_angry"
         }
       },
       {
@@ -305,7 +308,8 @@ const EVENTS = [
         },
         fail: {
           effect: { reputation: -5 },
-          text: "He pockets the money and gives you a long look. \"Attempted bribery. That's going in the report.\" (-$60, -5 reputation)"
+          text: "He pockets the money and gives you a long look. \"Attempted bribery. That's going in the report.\" (-$60, -5 reputation)",
+          portrait: "harrow_angry"
         }
       },
       {
@@ -327,6 +331,7 @@ const EVENTS = [
     chance: 0.5,
     cooldown: 4,
     speaker: "Detective Harrow",
+    portrait: "harrow_angry",
     text: "Two officers this time, and a car idling at the kerb. Harrow waits in the passenger seat. \"Down to the station. Just a chat.\" It is not just a chat.",
     choices: [
       {
@@ -372,7 +377,8 @@ const EVENTS = [
     maxReputation: 9,
     chance: 0.5,
     cooldown: 2,
-    speaker: "",
+    speaker: "Townsfolk",
+    portrait: "townsfolk",
     text: "Torches between the headstones. Half a dozen townsfolk with sharpened stakes, and a priest who looks like he'd rather be anywhere else. Someone points at you. \"That's the one.\"",
     choices: [
       {
@@ -522,13 +528,15 @@ const EVENTS = [
     once: true,
     chance: 0.6,
     speaker: "Detective Harrow",
+    portrait: "harrow_sad",
     text: "Harrow again, but no badge this time, and his hat is in his hands. \"I had you wrong. Half the town vouches for you now. I came to say so in person.\"",
     choices: [
       {
         text: "Accept his apology",
         effect: { reputation: 3 },
         setFlags: ["harrowAlly"],
-        result: "You shake his hand. His grip is warm, and he doesn't flinch at how cold yours is. \"If anyone gives you trouble, you call me.\" (+3 reputation. The police won't take you in again.)"
+        result: "You shake his hand. His grip is warm, and he doesn't flinch at how cold yours is. \"If anyone gives you trouble, you call me.\" (+3 reputation. The police won't take you in again.)",
+        portrait: "harrow"
       },
       {
         text: "Ask him about the blood brokers",

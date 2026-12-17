@@ -161,6 +161,7 @@ const Scenes = {
       noSystem: true,
       speaker: "",
       text: notices.slice(0, 3).map(n => `A notice: ${n}`).join(" "),
+      portrait: game.flags.caseOpen ? "mira" : null,
       choices: [{ text: "Back", action: "returnLocation" }]
     };
   },
@@ -203,6 +204,7 @@ const Scenes = {
       choices.unshift({
         text: "Look at the memorial by the chapel",
         setFlags: ["sawMemorial"],
+        portrait: "mira",
         result: "Candles in jam jars, wilted flowers, a photo of Mira Kell laughing at someone off camera. One card is newer than the others: 'Mira, I'm so sorry. I should have walked you home. If anyone knows anything, come to mine. Ren.' Ren, whose house you know well."
       });
     }
@@ -342,7 +344,9 @@ const Scenes = {
     return {
       noSystem: true,
       speaker: "",
+      speaker: "Fortune teller",
       text: `A fortune teller with milky eyes takes your $10 and spreads her cards. ${hint}`,
+      portrait: "fortune_teller",
       choices: [{ text: "Back", action: "returnLocation" }]
     };
   },
@@ -351,6 +355,7 @@ const Scenes = {
     return {
       noSystem: true,
       speaker: "",
+      portrait: "vendor",
       text: "You put the crescent token on the blood vendor's counter. He goes very still. \"Where'd you get that?\" His eyes flick to the door behind his stall. \"Those belong to the brokers. The old ones. I don't talk about the old ones.\"",
       choices: [
         {
@@ -435,18 +440,21 @@ const Scenes = {
         time: 1,
         daily: "sofa",
         effect: { energy: 10 },
-        result: "Ren throws a blanket over you and turns the music down a notch, which is love, in Ren's language. (+10 energy)"
+        result: "Ren throws a blanket over you and turns the music down a notch, which is love, in Ren's language. (+10 energy)",
+        portrait: "ren"
       }
     ];
+    const renHere = game.time !== "Morning";
     if (game.flags.caseOpen && !game.flags.clueParty && (game.flags.clueMira || game.flags.sawMemorial)) {
       choices.unshift({ text: "Ask Ren about the night Mira disappeared", time: 1, setFlags: ["clueParty"], action: "renMira" });
     }
-    return { speaker: "", text, choices };
+    return { speaker: "", text, portrait: renHere ? "ren" : null, choices };
   },
 
   renMira(game) {
     return {
       noSystem: true,
+      portrait: "ren_sad",
       speaker: "Ren",
       text: "Ren takes you out to the back step, away from the noise. \"She was so happy that night. She'd met this guy at the market. Older, really pale, grey coat, a silver ring with a moon on it. He said his name was Corvin.\" Ren's hands are shaking. \"They left together. I let her go. I didn't even ask where.\" (Clue found: the man in grey)",
       choices: [
@@ -494,6 +502,7 @@ const Scenes = {
     return {
       noSystem: true,
       speaker: "Corvin Ashe",
+      portrait: "corvin",
       text: "Behind the door: a long room lined with cold boxes, and an old man in a grey coat sitting at a desk, writing in a ledger by candlelight. A silver crescent ring on his finger. He doesn't look up. \"The young one who's been asking questions. Sit down. Do you know how many detectives this town has had? I've outlived eleven of them.\"",
       choices: [
         {
@@ -518,6 +527,7 @@ const Scenes = {
           },
           fail: {
             effect: { energy: -30, blood: -15, suspicion: 5 },
+            portrait: "corvin_angry",
             text: "He moves faster than anything you've ever seen. You come to in the alley behind the market with a cracked rib and the taste of your own blood. He let you live. He's laughing at you. You'll need to be stronger. (-30 energy, -15 blood, +5 suspicion)"
           }
         },
@@ -531,6 +541,7 @@ const Scenes = {
     return {
       noSystem: true,
       speaker: "Corvin Ashe",
+      portrait: "corvin",
       text: "He finally looks up. His eyes are the colour of old ice. \"The girl was an accident. I got greedy. It happens, at my age.\" He closes the ledger. \"But that detective is close now, and he'll hang it on you if he can't find me. So. Bring me Harrow, and you'll never be hungry again. Half the market, yours.\"",
       choices: [
         {

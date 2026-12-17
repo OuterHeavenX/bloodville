@@ -502,6 +502,7 @@ const EVENTS = [
     minReputation: 60,
     chance: 0.35,
     cooldown: 7,
+    portrait: "councilwoman",
     speaker: "",
     text: "A cream envelope on the doormat, sealed in wax: the Bloodville Town Council requests the pleasure of your company at the Founders' Gala tonight. Malrik reads it twice over your shoulder.",
     choices: [
@@ -593,6 +594,7 @@ const EVENTS = [
     minReputation: 50,
     chance: 0.35,
     cooldown: 3,
+    portrait: "admirer",
     speaker: "",
     text: "A first-year with ink-stained fingers catches you in the corridor. \"Everyone says you're the person to ask. Would you... I mean, I could use a mentor.\"",
     choices: [
@@ -622,6 +624,7 @@ const EVENTS = [
     minReputation: 60,
     chance: 0.4,
     cooldown: 4,
+    portrait: "vendor",
     speaker: "",
     text: "The blood vendor waves you over and slides a bag across the counter before you can reach for your wallet. \"On the house. Good customers are worth keeping.\"",
     choices: [
@@ -746,7 +749,7 @@ EVENTS.push(
     chance: 1,
     setFlags: ["caseOpen"],
     speaker: "",
-    portrait: "dad",
+    portrait: "mira",
     text: "Malrik lowers the newspaper so you can see the front page. STUDENT FOUND DRAINED IN BLOODVILLE GRAVEYARD. A photo of a smiling girl, Mira Kell, and below it a detective's name: Harrow. \"Tell me,\" Malrik says quietly, \"that this has nothing to do with you.\"",
     choices: [
       {

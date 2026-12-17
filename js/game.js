@@ -106,7 +106,16 @@ const portraits = {
   harrow: "imagine_images/harrow.jpg",
   harrow_angry: "imagine_images/harrow_angry.jpg",
   harrow_sad: "imagine_images/harrow_sad.jpg",
-  townsfolk: "imagine_images/townsfolk.jpg"
+  townsfolk: "imagine_images/townsfolk.jpg",
+  corvin: "imagine_images/corvin.jpg",
+  corvin_angry: "imagine_images/corvin_angry.jpg",
+  ren: "imagine_images/ren.jpg",
+  ren_sad: "imagine_images/ren_sad.jpg",
+  mira: "imagine_images/mira.jpg",
+  vendor: "imagine_images/vendor.jpg",
+  admirer: "imagine_images/admirer.jpg",
+  fortune_teller: "imagine_images/fortune_teller.jpg",
+  councilwoman: "imagine_images/councilwoman.jpg"
 };
 
 // Expressions: a character's portrait key plus _happy, _sad, _crying,

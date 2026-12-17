@@ -1,0 +1,26 @@
+// es.js - Explicit sexual scenes and attraction-driven content
+// All characters are adults. Hardcore content. Randomized dialogue + 6 options.
+
+const Explicit = {
+  random(arr) {
+    return arr[Math.floor(Math.random() * arr.length)];
+  },
+
+  startIntimate(game, character) {
+    // Full implementation in local file
+    return {
+      speaker: "Her",
+      text: "The air changes between you.",
+      choices: [
+        { text: "Kiss her hard", action: "kissDeep" },
+        { text: "Push her against the wall", action: "wallPush" },
+        { text: "Tell her what you want", action: "demand" },
+        { text: "Go slow", action: "tease" },
+        { text: "Bite and feed while fucking", action: "feedAndFuck" },
+        { text: "Stop", action: "stop" }
+      ]
+    };
+  }
+};
+
+window.Explicit = Explicit;

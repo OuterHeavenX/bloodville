@@ -149,13 +149,13 @@ const CHARACTERS = {
   vespera: {
     name: "Vespera",
     portrait: "stepmom",
-    happyPortrait: "stepmom_happy",
     affection: 25,
     reputationTaste: 1,   // 1 = cares what people think, -1 = likes a dark reputation, 0 = doesn't care
     reputationLines: {
       low: "Vespera hesitates. \"The neighbours have been saying things about you. I told them they're wrong. They are wrong, aren't they?\"",
       high: "Vespera beams. \"Mrs. Hale stopped me at the market to say how polite you are. I nearly fainted.\""
     },
+    reputationMoods: { low: "sad", high: "happy" },
     schedule: { Morning: "home", Evening: "home" },
     lines: {
       low: [
@@ -167,18 +167,19 @@ const CHARACTERS = {
         "\"I know what you are,\" she says quietly. \"It doesn't change anything.\""
       ]
     },
-    feedText: "Vespera rolls back her sleeve without a word and looks away. Afterwards she squeezes your hand. \"Whatever you need.\""
+    feedText: "Vespera rolls back her sleeve without a word and looks away. Afterwards she squeezes your hand. \"Whatever you need.\"",
+    feedMood: "happy"
   },
   malrik: {
     name: "Malrik",
     portrait: "dad",
-    happyPortrait: "dad",
     affection: 5,
     reputationTaste: 2,
     reputationLines: {
       low: "Malrik doesn't look up. \"I've had three phone calls about you this week. This family has a name in this town. Don't make me regret giving you mine.\"",
       high: "Malrik nods at you. \"The council mentioned you. Favourably.\" It's the warmest thing he's ever said."
     },
+    reputationMoods: { low: "angry", high: "happy" },
     schedule: { Morning: "home", Night: "home" },
     lines: {
       low: [
@@ -190,18 +191,19 @@ const CHARACTERS = {
         "He tells you a story about his own first year in Bloodville. You didn't know he had any."
       ]
     },
-    feedText: "Malrik sighs, sets down his glass and offers his wrist like it's a handshake. \"Don't make it a habit.\""
+    feedText: "Malrik sighs, sets down his glass and offers his wrist like it's a handshake. \"Don't make it a habit.\"",
+    feedMood: "annoyed"
   },
   sable: {
     name: "Sable",
     portrait: "sable",
-    happyPortrait: "sable",
     affection: 10,
     reputationTaste: 1,
     reputationLines: {
       low: "Sable steps away from you as her friends walk past. \"Don't. Not here. Do you know what people are saying?\"",
       high: "Sable waves you over in front of her friends, like being seen with you is a good thing now."
     },
+    reputationMoods: { low: "annoyed", high: "happy" },
     schedule: { Afternoon: "schoolyard", Evening: "college" },
     lines: {
       low: [
@@ -213,18 +215,19 @@ const CHARACTERS = {
         "\"You're less boring than you used to be,\" she says. From her, that's a lot."
       ]
     },
-    feedText: "Sable pulls her collar aside and rolls her eyes. \"Hurry up before I change my mind.\" Her pulse is racing."
+    feedText: "Sable pulls her collar aside and rolls her eyes. \"Hurry up before I change my mind.\" Her pulse is racing.",
+    feedMood: "annoyed"
   },
   nyx: {
     name: "Nyx",
     portrait: "nyx",
-    happyPortrait: "nyx_happy",
     affection: 15,
     reputationTaste: -1,
     reputationLines: {
       low: "Nyx's eyes light up. \"Everyone's scared of you now. I think it suits you.\"",
       high: "Nyx wrinkles her nose. \"Everyone likes you now. It's boring. You used to be interesting.\""
     },
+    reputationMoods: { low: "laughing", high: "annoyed" },
     schedule: { Afternoon: "home", Night: "graveyard" },
     lines: {
       low: [
@@ -236,7 +239,8 @@ const CHARACTERS = {
         "She leans her head on your shoulder and neither of you says anything for a long time."
       ]
     },
-    feedText: "Nyx offers her wrist before you can ask. \"I wanted to know what it feels like,\" she whispers."
+    feedText: "Nyx offers her wrist before you can ask. \"I wanted to know what it feels like,\" she whispers.",
+    feedMood: "happy"
   }
 };
 
@@ -254,6 +258,8 @@ const CHARACTERS = {
 //   blockedBy: ["flagName"], never happens once any of these flags is set
 //   once:     true to happen only once
 //   cooldown: days before it can happen again
+//   portrait: shown with the event (optional). Choices and check outcomes
+//             can also have a portrait, shown with their result text
 //   choices:  normal choices (checks, requires, effects, results...).
 //             A choice with no result/check/action just goes back.
 // Story scenes can also start an event with the action "event:<id>".
@@ -286,7 +292,8 @@ const EVENTS = [
         require: { affection: { vespera: 40 } },
         effect: { reputation: 2 },
         affection: { vespera: -2 },
-        result: "Vespera appears at your shoulder with coffee and a smile. \"Home all night, Detective. I'd have heard.\" Harrow looks from her to you, and lets it go. She doesn't meet your eyes after he leaves. (+2 reputation, -2 affection with Vespera)"
+        result: "Vespera appears at your shoulder with coffee and a smile. \"Home all night, Detective. I'd have heard.\" Harrow looks from her to you, and lets it go. She doesn't meet your eyes after he leaves. (+2 reputation, -2 affection with Vespera)",
+        portrait: "stepmom_sad"
       },
       {
         text: "Slip him some cash to go away ($60)",
@@ -305,7 +312,8 @@ const EVENTS = [
         text: "Shut the door in his face",
         effect: { reputation: -3 },
         affection: { malrik: -4 },
-        result: "The door slams. Through the wood you hear him laugh, once. Malrik doesn't say a word to you all morning. (-3 reputation, -4 affection with Malrik)"
+        result: "The door slams. Through the wood you hear him laugh, once. Malrik doesn't say a word to you all morning. (-3 reputation, -4 affection with Malrik)",
+        portrait: "dad_angry"
       }
     ]
   },
@@ -406,6 +414,7 @@ const EVENTS = [
     chance: 0.3,
     cooldown: 5,
     speaker: "",
+    portrait: "dad_angry",
     text: "Broken glass in the hallway. Someone threw a brick through the front window in the night, and painted across the door in red: LEECH. Malrik is standing in the mess, staring at you.",
     choices: [
       {
@@ -413,14 +422,16 @@ const EVENTS = [
         require: { money: 40 },
         effect: { money: -40 },
         affection: { malrik: 3 },
-        result: "You hand Malrik the money before he can ask. He looks at it for a long moment, then nods. (-$40, +3 affection with Malrik)"
+        result: "You hand Malrik the money before he can ask. He looks at it for a long moment, then nods. (-$40, +3 affection with Malrik)",
+        portrait: "dad"
       },
       {
         text: "Clean it up yourself",
         time: 1,
         effect: { energy: -15 },
         affection: { malrik: 1, vespera: 1 },
-        result: "It takes all morning to scrub the paint off. Vespera brings you gloves. Malrik brings you a second bucket without being asked. (-15 energy, +1 affection with Malrik and Vespera, 1 AP)"
+        result: "It takes all morning to scrub the paint off. Vespera brings you gloves. Malrik brings you a second bucket without being asked. (-15 energy, +1 affection with Malrik and Vespera, 1 AP)",
+        portrait: "stepmom_happy"
       },
       {
         text: "Find out who did it",
@@ -429,7 +440,8 @@ const EVENTS = [
         success: {
           effect: { reputation: -1 },
           affection: { malrik: 2, nyx: 2 },
-          text: "Red paint on a neighbour's boy's sleeves. You have a quiet word. He won't do it again, and he'll tell everyone why. (-1 reputation, +2 affection with Malrik and Nyx, 1 AP)"
+          text: "Red paint on a neighbour's boy's sleeves. You have a quiet word. He won't do it again, and he'll tell everyone why. (-1 reputation, +2 affection with Malrik and Nyx, 1 AP)",
+          portrait: "dad_happy"
         },
         fail: {
           text: "Nobody on the street saw anything. Nobody ever does. (1 AP)"
@@ -438,7 +450,8 @@ const EVENTS = [
       {
         text: "Step over the glass and leave",
         affection: { malrik: -5, vespera: -2 },
-        result: "You leave them to deal with it. The door shuts behind you on the sound of Vespera sweeping. (-5 affection with Malrik, -2 with Vespera)"
+        result: "You leave them to deal with it. The door shuts behind you on the sound of Vespera sweeping. (-5 affection with Malrik, -2 with Vespera)",
+        portrait: "stepmom_crying"
       }
     ]
   },
@@ -476,7 +489,8 @@ const EVENTS = [
         require: { affection: { vespera: 40 } },
         effect: { energy: -10, reputation: 2 },
         affection: { vespera: 6, malrik: 3 },
-        result: "Vespera hasn't been to anything like it in years. She dances, laughs, and on the walk home takes your arm. Malrik waits up, and asks how it went. (+2 reputation, +6 affection with Vespera, +3 with Malrik, -10 energy, 2 AP)"
+        result: "Vespera hasn't been to anything like it in years. She dances, laughs, and on the walk home takes your arm. Malrik waits up, and asks how it went. (+2 reputation, +6 affection with Vespera, +3 with Malrik, -10 energy, 2 AP)",
+        portrait: "stepmom_laughing"
       },
       {
         text: "Slip away from the party to feed",
@@ -494,7 +508,8 @@ const EVENTS = [
       },
       {
         text: "Send your apologies",
-        result: "You write a polite note. Malrik looks disappointed, but says nothing."
+        result: "You write a polite note. Malrik looks disappointed, but says nothing.",
+        portrait: "dad_annoyed"
       }
     ]
   },
@@ -525,7 +540,8 @@ const EVENTS = [
         text: "Remind him how wrong he was",
         effect: { reputation: -2 },
         affection: { nyx: 3 },
-        result: "He takes it, jaw tight, and leaves without another word. Nyx, listening from the stairs, applauds quietly. (-2 reputation, +3 affection with Nyx)"
+        result: "He takes it, jaw tight, and leaves without another word. Nyx, listening from the stairs, applauds quietly. (-2 reputation, +3 affection with Nyx)",
+        portrait: "nyx_laughing"
       }
     ]
   },
@@ -590,17 +606,20 @@ const EVENTS = [
     chance: 0.3,
     cooldown: 5,
     speaker: "",
+    portrait: "stepmom_crying",
     text: "A basket on the doorstep: a cake, a bottle of wine, a card signed by half the street. 'For the family. Thank you for everything.' Vespera holds the card like it might break.",
     choices: [
       {
         text: "Share it with the family",
         affection: { vespera: 3, malrik: 2, sable: 2 },
-        result: "Breakfast turns into something close to a celebration. Even Sable stays at the table. Nyx eats most of the cake and pretends she didn't. (+3 affection with Vespera, +2 with Malrik and Sable)"
+        result: "Breakfast turns into something close to a celebration. Even Sable stays at the table. Nyx eats most of the cake and pretends she didn't. (+3 affection with Vespera, +2 with Malrik and Sable)",
+        portrait: "stepmom_laughing"
       },
       {
         text: "Give it to Vespera",
         affection: { vespera: 6 },
-        result: "\"For me?\" She laughs and hides the card in her apron pocket, and you catch her reading it again later. (+6 affection with Vespera)"
+        result: "\"For me?\" She laughs and hides the card in her apron pocket, and you catch her reading it again later. (+6 affection with Vespera)",
+        portrait: "stepmom_happy"
       }
     ]
   }

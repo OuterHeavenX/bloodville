@@ -79,8 +79,33 @@ const portraits = {
   sable: "imagine_images/36d9699d-9dd2-427c-95cb-2e49033d64a8.jpg",
   sable_annoyed: "imagine_images/959bdaa6-8263-40a4-8290-6cc7fade9019.jpg",
   nyx: "imagine_images/698bb57c-f277-4e85-82ad-36bf4979cca1.jpg",
-  nyx_happy: "imagine_images/9dad643c-bc85-45d3-800d-b86dff0b33a9.jpg"
+  nyx_happy: "imagine_images/9dad643c-bc85-45d3-800d-b86dff0b33a9.jpg",
+  stepmom_crying: "imagine_images/1de9da7b-569c-4656-a9a2-7b4442cfb6c8.jpg",
+  stepmom_annoyed: "imagine_images/92bf8d85-5f01-465e-ad46-e80c0b71474d.jpg",
+  stepmom_angry: "imagine_images/6c2c92c9-14ac-461f-93e2-81eacd466fa0.jpg",
+  stepmom_laughing: "imagine_images/ad236d41-adc8-4803-9b18-75696f71fbdb.jpg",
+  dad_sad: "imagine_images/68879228-6ea6-4c1a-8c97-fe076da70792.jpg",
+  dad_crying: "imagine_images/907625bc-423a-450f-bee1-ad81e89b26b3.jpg",
+  dad_happy: "imagine_images/d9ac22d0-80e7-47d9-9ba0-c67d7b297c57.jpg",
+  dad_laughing: "imagine_images/eae63b0e-35ce-4a9b-b79d-239676bef39c.jpg",
+  sable_crying: "imagine_images/368a4d91-ee6f-4a7a-8924-d2f55c668623.jpg",
+  sable_sad: "imagine_images/e21e24c7-e66f-4a40-8237-33b33290dde1.jpg",
+  sable_angry: "imagine_images/8aec729b-48b5-4c36-bacf-5742fba08674.jpg",
+  sable_laughing: "imagine_images/d53866cb-7b2c-492a-8a05-1cc2a495f766.jpg",
+  sable_happy: "imagine_images/f6e2e842-7fb1-4a5a-b933-75c5c4b7ba9a.jpg",
+  nyx_sad: "imagine_images/af44cec4-d3a5-41a2-b3c6-05e877f64d79.jpg",
+  nyx_annoyed: "imagine_images/b077818b-6307-424b-8926-423c27618f08.jpg",
+  nyx_angry: "imagine_images/5e6b0a1f-3292-4396-9e78-838020d0e392.jpg",
+  nyx_laughing: "imagine_images/943ba239-55e1-4841-810a-8faef0fac4e7.jpg",
+  nyx_crying: "imagine_images/a14113d6-1f11-4eeb-ac4f-cce802049233.jpg"
 };
+
+// Expressions: a character's portrait key plus _happy, _sad, _crying,
+// _angry, _annoyed or _laughing. Falls back to the neutral portrait.
+function portraitFor(id, mood) {
+  const base = CHARACTERS[id] ? CHARACTERS[id].portrait : id;
+  return mood && portraits[`${base}_${mood}`] ? `${base}_${mood}` : base;
+}
 
 const locations = {
   home: { name: "Home", bg: "#1a0f0f", scene: "homeMorning" },
@@ -299,6 +324,7 @@ const Builtins = {
     setStat("blood", 25);
     feed();
     showScene("#3a0000");
+    showPortrait("protagonist_crying", "left");
     dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
       { text: "Pull yourself together", action: "returnLocation" }
     ]);
@@ -321,7 +347,12 @@ function afterTimeChange(next) {
   }
 }
 
-function showSystem(text) {
+// portrait (optional) replaces whatever is on screen, e.g. "dad_angry".
+function showSystem(text, portrait) {
+  if (portrait) {
+    showScene(locations[game.location]?.bg || "#111");
+    showPortrait(portrait, portrait.startsWith("protagonist") ? "left" : "right");
+  }
   dialogue("", text, [{ text: "Continue", action: "returnCurrent" }]);
   saveGame();
   updateHUD();
@@ -340,7 +371,7 @@ function showPortrait(key, side = "right") {
   const img = document.createElement("img");
   img.src = portraits[key];
   img.className = "character-portrait";
-  img.style[side] = "5%";
+  img.alt = "";
   img.onerror = () => img.remove(); // hide missing images instead of a broken icon
   document.getElementById("scene").appendChild(img);
 }
@@ -482,7 +513,7 @@ function handleChoice(choice) {
   }
 
   if (choice.result) {
-    showSystem(choice.result);
+    showSystem(choice.result, choice.portrait);
     return;
   }
 
@@ -572,7 +603,7 @@ function resolveCheck(choice) {
   } else if (outcome.action) {
     runScene(outcome.action);
   } else {
-    showSystem(outcome.text || (passed ? "It works." : "It doesn't work."));
+    showSystem(outcome.text || (passed ? "It works." : "It doesn't work."), outcome.portrait);
   }
 }
 
@@ -607,10 +638,10 @@ function talkedToday(id) {
   return game.relationships[id].lastTalkDay === game.day;
 }
 
-function showPerson(id, text, happy) {
+function showPerson(id, text, mood) {
   const ch = CHARACTERS[id];
   showScene(locations[game.location]?.bg || "#111");
-  showPortrait(happy ? ch.happyPortrait : ch.portrait, "right");
+  showPortrait(portraitFor(id, mood), "right");
   const rel = game.relationships[id];
   const gone = presentCharacters().includes(id) ? null : `${ch.name} has gone`;
   const once = gone || (talkedToday(id) ? `already spent time with ${ch.name} today` : null);
@@ -648,13 +679,14 @@ function signed(n) {
 }
 
 // What a character says about your reputation, only at the extremes.
+// Returns { text, mood } or null.
 function reputationReaction(id) {
-  const lines = CHARACTERS[id].reputationLines;
-  if (!lines) return null;
+  const ch = CHARACTERS[id];
+  if (!ch.reputationLines) return null;
   const mod = reputationTier().modifier;
-  if (mod <= -2) return lines.low;
-  if (mod >= 1) return lines.high;
-  return null;
+  const side = mod <= -2 ? "low" : mod >= 1 ? "high" : null;
+  if (!side) return null;
+  return { text: ch.reputationLines[side], mood: (ch.reputationMoods || {})[side] };
 }
 
 const ParamActions = {
@@ -666,7 +698,10 @@ const ParamActions = {
     if (!CHARACTERS[id]) return showMissingScene(`person:${id}`);
     const ch = CHARACTERS[id];
     const status = `(${tierName(id)}, ${getAffection(id)} affection)`;
-    showPerson(id, `${reputationReaction(id) || `${ch.name} is here.`} ${status}`);
+    const reaction = reputationReaction(id);
+    const mood = reaction ? reaction.mood
+      : getAffection(id) >= AFFECTION_TIERS[4].min ? "happy" : null;
+    showPerson(id, `${reaction ? reaction.text : `${ch.name} is here.`} ${status}`, mood);
   },
 
   talk(id) {
@@ -676,7 +711,8 @@ const ParamActions = {
     const close = getAffection(id) >= AFFECTION_TIERS[2].min;
     const line = Story.random(close ? ch.lines.high : ch.lines.low);
     changeAffection(id, gain);
-    showPerson(id, `${line} (${signed(gain)} affection${reputationNote(id)})`, gain > 0);
+    const mood = gain === 0 ? "annoyed" : close ? Story.random(["happy", "laughing"]) : "happy";
+    showPerson(id, `${line} (${signed(gain)} affection${reputationNote(id)})`, mood);
   },
 
   gift(id) {
@@ -684,7 +720,7 @@ const ParamActions = {
     game.relationships[id].lastTalkDay = game.day;
     const gain = affectionGain(id, GIFT_GAIN);
     changeAffection(id, gain);
-    showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (${signed(gain)} affection${reputationNote(id)})`, true);
+    showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (${signed(gain)} affection${reputationNote(id)})`, gain === 0 ? "annoyed" : "happy");
   },
 
   feedFrom(id) {
@@ -692,7 +728,7 @@ const ParamActions = {
     game.relationships[id].lastFedDay = game.day;
     adjustStat("blood", WILLING_FEED_BLOOD);
     feed();
-    showPerson(id, `${ch.feedText} (+${WILLING_FEED_BLOOD} blood)`, true);
+    showPerson(id, `${ch.feedText} (+${WILLING_FEED_BLOOD} blood)`, ch.feedMood || "happy");
   }
 };
 

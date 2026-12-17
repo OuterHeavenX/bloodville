@@ -712,16 +712,27 @@ function eventEligible(ev, triggers) {
   if (ev.minReputation !== undefined && game.reputation < ev.minReputation) return false;
   const log = game.events[ev.id];
   if (log && ev.cooldown && game.day - log.lastDay < ev.cooldown) return false;
+  if (log && ev.once) return false;
   for (const id of Object.keys(ev.after || {})) {
     if ((game.events[id]?.count || 0) < ev.after[id]) return false;
   }
+  if ((ev.blockedBy || []).some(f => game.flags[f])) return false;
   return true;
 }
 
-// Lower reputation makes reputation-driven events more likely.
+// Reputation-driven events get more likely the further past their limit
+// you are: low-reputation events scale from nothing at maxReputation up to
+// `chance` at 0; high-reputation events from a quarter of `chance` at
+// minReputation up to `chance` at 100.
 function eventChance(ev) {
-  if (ev.maxReputation === undefined) return ev.chance;
-  return ev.chance * (1 - game.reputation / (ev.maxReputation + 1));
+  if (ev.maxReputation !== undefined) {
+    return ev.chance * (1 - game.reputation / (ev.maxReputation + 1));
+  }
+  if (ev.minReputation !== undefined) {
+    const span = Math.max(1, 100 - ev.minReputation);
+    return ev.chance * (0.25 + 0.75 * (game.reputation - ev.minReputation) / span);
+  }
+  return ev.chance;
 }
 
 // Roll any queued checks. Returns the event that fires, or null.

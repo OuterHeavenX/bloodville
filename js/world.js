@@ -248,8 +248,11 @@ const CHARACTERS = {
 //   times:    only at these times of day (optional)
 //   maxReputation: only at or below this reputation. The chance scales
 //             down from `chance` at 0 reputation to nothing just above it
-//   minReputation: only at or above this reputation (chance is flat)
+//   minReputation: only at or above this reputation. The chance scales up
+//             from a quarter of `chance` there to all of it at 100
 //   after:    { eventId: times } it must already have happened
+//   blockedBy: ["flagName"], never happens once any of these flags is set
+//   once:     true to happen only once
 //   cooldown: days before it can happen again
 //   choices:  normal choices (checks, requires, effects, results...).
 //             A choice with no result/check/action just goes back.
@@ -312,6 +315,7 @@ const EVENTS = [
     location: "home",
     maxReputation: 14,
     after: { policeVisit: 2 },
+    blockedBy: ["harrowAlly"],
     chance: 0.5,
     cooldown: 4,
     speaker: "Detective Harrow",
@@ -435,6 +439,168 @@ const EVENTS = [
         text: "Step over the glass and leave",
         affection: { malrik: -5, vespera: -2 },
         result: "You leave them to deal with it. The door shuts behind you on the sound of Vespera sweeping. (-5 affection with Malrik, -2 with Vespera)"
+      }
+    ]
+  },
+
+  // ----- High reputation -----
+
+  {
+    id: "councilGala",
+    trigger: "morning",
+    location: "home",
+    minReputation: 60,
+    chance: 0.35,
+    cooldown: 7,
+    speaker: "",
+    text: "A cream envelope on the doormat, sealed in wax: the Bloodville Town Council requests the pleasure of your company at the Founders' Gala tonight. Malrik reads it twice over your shoulder.",
+    choices: [
+      {
+        text: "Attend and work the room",
+        time: 2,
+        effect: { energy: -15 },
+        check: { stat: "charm", target: 18, reputationMatters: true },
+        success: {
+          effect: { reputation: 4, charm: 2, money: 60 },
+          setFlags: ["councilContact"],
+          text: "Champagne you can't drink and people who suddenly want to know you. A councilwoman presses a card into your hand and an envelope of 'consulting fees' into your pocket. (+4 reputation, +2 charm, +$60, -15 energy, 2 AP)"
+        },
+        fail: {
+          effect: { reputation: -2 },
+          text: "You say the wrong thing to the wrong founder's widow, and the room goes quiet for one terrible second. (-2 reputation, -15 energy, 2 AP)"
+        }
+      },
+      {
+        text: "Take Vespera as your guest",
+        time: 2,
+        require: { affection: { vespera: 40 } },
+        effect: { energy: -10, reputation: 2 },
+        affection: { vespera: 6, malrik: 3 },
+        result: "Vespera hasn't been to anything like it in years. She dances, laughs, and on the walk home takes your arm. Malrik waits up, and asks how it went. (+2 reputation, +6 affection with Vespera, +3 with Malrik, -10 energy, 2 AP)"
+      },
+      {
+        text: "Slip away from the party to feed",
+        time: 2,
+        effect: { energy: -10 },
+        check: { stat: "charm", target: 20, hungerPenalty: 10 },
+        success: {
+          effect: { blood: 30 },
+          text: "A tipsy alderman, a quiet balcony, a moment he'll remember as the best part of the evening. Old blood, rich blood. (+30 blood, -10 energy, 2 AP)"
+        },
+        fail: {
+          effect: { reputation: -10 },
+          text: "A waiter walks in at exactly the wrong moment. By midnight the whole gala is talking about it. (-10 reputation, -10 energy, 2 AP)"
+        }
+      },
+      {
+        text: "Send your apologies",
+        result: "You write a polite note. Malrik looks disappointed, but says nothing."
+      }
+    ]
+  },
+  {
+    id: "harrowApology",
+    trigger: "morning",
+    location: "home",
+    minReputation: 60,
+    after: { policeVisit: 1 },
+    once: true,
+    chance: 0.6,
+    speaker: "Detective Harrow",
+    text: "Harrow again, but no badge this time, and his hat is in his hands. \"I had you wrong. Half the town vouches for you now. I came to say so in person.\"",
+    choices: [
+      {
+        text: "Accept his apology",
+        effect: { reputation: 3 },
+        setFlags: ["harrowAlly"],
+        result: "You shake his hand. His grip is warm, and he doesn't flinch at how cold yours is. \"If anyone gives you trouble, you call me.\" (+3 reputation. The police won't take you in again.)"
+      },
+      {
+        text: "Ask him about the blood brokers",
+        setFlags: ["harrowAlly", "harrowTip"],
+        effect: { money: 80 },
+        result: "He hesitates, then tells you which broker is about to be raided. You get there first and collect what he owes you before the police do. (+$80. The police won't take you in again.)"
+      },
+      {
+        text: "Remind him how wrong he was",
+        effect: { reputation: -2 },
+        affection: { nyx: 3 },
+        result: "He takes it, jaw tight, and leaves without another word. Nyx, listening from the stairs, applauds quietly. (-2 reputation, +3 affection with Nyx)"
+      }
+    ]
+  },
+  {
+    id: "studentAdmirer",
+    trigger: "arrive",
+    location: "college",
+    times: ["Evening", "Night"],
+    minReputation: 50,
+    chance: 0.35,
+    cooldown: 3,
+    speaker: "",
+    text: "A first-year with ink-stained fingers catches you in the corridor. \"Everyone says you're the person to ask. Would you... I mean, I could use a mentor.\"",
+    choices: [
+      {
+        text: "Agree to tutor them privately",
+        time: 1,
+        effect: { money: 40, reputation: 1, energy: -10 },
+        result: "An hour of essays and nervous questions. They pay double what the library does and promise to tell their friends. (+$40, +1 reputation, -10 energy, 1 AP)"
+      },
+      {
+        text: "Accept what they're really offering",
+        time: 1,
+        effect: { blood: 25, charm: 1 },
+        result: "They roll up a sleeve before you've said a word. \"I know what you are. I don't mind. I want to.\" Afterwards they look at you like you've given them something. (+25 blood, +1 charm, 1 AP)"
+      },
+      {
+        text: "Turn them down kindly",
+        effect: { reputation: 1 },
+        result: "You point them to a better tutor and wish them luck. They walk away glowing anyway. (+1 reputation)"
+      }
+    ]
+  },
+  {
+    id: "vendorGift",
+    trigger: "arrive",
+    location: "market",
+    minReputation: 60,
+    chance: 0.4,
+    cooldown: 4,
+    speaker: "",
+    text: "The blood vendor waves you over and slides a bag across the counter before you can reach for your wallet. \"On the house. Good customers are worth keeping.\"",
+    choices: [
+      {
+        text: "Accept it gratefully",
+        effect: { blood: 30 },
+        result: "Cold and thin as ever, but free tastes better. (+30 blood)"
+      },
+      {
+        text: "Insist on paying ($50)",
+        require: { money: 50 },
+        effect: { money: -50, blood: 30, reputation: 2 },
+        result: "The vendor grins and tells the next three customers about you. (+30 blood, -$50, +2 reputation)"
+      }
+    ]
+  },
+  {
+    id: "neighbourBasket",
+    trigger: "morning",
+    location: "home",
+    minReputation: 50,
+    chance: 0.3,
+    cooldown: 5,
+    speaker: "",
+    text: "A basket on the doorstep: a cake, a bottle of wine, a card signed by half the street. 'For the family. Thank you for everything.' Vespera holds the card like it might break.",
+    choices: [
+      {
+        text: "Share it with the family",
+        affection: { vespera: 3, malrik: 2, sable: 2 },
+        result: "Breakfast turns into something close to a celebration. Even Sable stays at the table. Nyx eats most of the cake and pretends she didn't. (+3 affection with Vespera, +2 with Malrik and Sable)"
+      },
+      {
+        text: "Give it to Vespera",
+        affection: { vespera: 6 },
+        result: "\"For me?\" She laughs and hides the card in her apron pocket, and you catch her reading it again later. (+6 affection with Vespera)"
       }
     ]
   }

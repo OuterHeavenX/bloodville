@@ -34,34 +34,8 @@ const Story = {
       { text: "Look out the window", action: "window" },
       { text: "Think about the night college", action: "thinkCollege" }
     ];
-  },
-
-  downstairs(game) {
-    const texts = [
-      `The kitchen smells of coffee and old tension. Vespera looks up as you enter.`,
-      `Malrik is at the table, newspaper in hand. He doesn’t glance up.`,
-      `Sable is already dressed and heading for the door. She barely acknowledges you.`,
-      `Nyx sits quietly by the window, violet eyes distant.`,
-      `The house feels smaller this morning. Everyone is moving around you.`,
-      `Vespera offers a small, careful smile. “Morning, ${game.name}.”`
-    ];
-    return {
-      speaker: "Vespera",
-      text: this.random(texts),
-      portrait: Math.random() > 0.5 ? "stepmom" : "stepmom_happy",
-      side: "right",
-      bg: "#2a1a1a",
-      choices: [
-        { text: "Talk to Vespera", action: "talkVespera" },
-        { text: "Speak with Malrik", action: "talkMalrik" },
-        { text: "Try talking to Sable", action: "talkSable" },
-        { text: "Approach Nyx", action: "talkNyx" },
-        { text: "Grab coffee and leave", action: "leaveHome" },
-        { text: "Open map", action: "openMap" }
-      ]
-    };
   }
-  // Additional scenes (talkVespera, talkMalrik, college, market, graveyard, etc.) are in the full local file
+  // Full expanded version with thinkCollege, thinkBlood, classStart, talkStudent, studentFlirt, noticeBoard, startJob and more is in the local file
 };
 
 window.Story = Story;

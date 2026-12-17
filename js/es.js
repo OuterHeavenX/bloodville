@@ -7,20 +7,20 @@ const Explicit = {
   },
 
   startIntimate(game, character) {
-    // Full implementation in local file
     return {
       speaker: "Her",
-      text: "The air changes between you.",
+      text: "The moment shifts.",
       choices: [
         { text: "Kiss her hard", action: "kissDeep" },
         { text: "Push her against the wall", action: "wallPush" },
         { text: "Tell her what you want", action: "demand" },
-        { text: "Go slow", action: "tease" },
+        { text: "Go slow and tease", action: "tease" },
         { text: "Bite and feed while fucking", action: "feedAndFuck" },
         { text: "Stop", action: "stop" }
       ]
     };
   }
+  // Full version with wallPush, sheTakesControl, bendOver, cumInside, neckBite, talkAfter, stop and more is local
 };
 
 window.Explicit = Explicit;

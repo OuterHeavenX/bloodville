@@ -77,6 +77,64 @@ const locations = {
   friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse" }
 };
 
+// Ways to feed, offered at each location on top of the scene's own choices.
+// They use the same choice fields as story scenes (see handleChoice).
+const FEEDING_SOURCES = {
+  market: [
+    {
+      text: "Buy synthetic blood ($50)",
+      time: 1,
+      require: { money: 50 },
+      effect: { money: -50, blood: 30 },
+      result: "The vendor slides a cold bag across the counter without meeting your eyes. It's thin and tastes of plastic, but the hunger eases. (+30 blood, -$50)"
+    }
+  ],
+  graveyard: [
+    {
+      text: "Hunt for prey",
+      time: 1,
+      require: { time: ["Evening", "Night"], energy: 15 },
+      effect: { energy: -15 },
+      check: { stat: "strength", target: 15, hungerBonus: 10 },
+      success: {
+        effect: { blood: 35, strength: 2 },
+        text: "A drifter cutting through the headstones. You are on him before he can turn. Warm blood, the real thing. You leave him dazed but breathing. (+35 blood, +2 strength)"
+      },
+      fail: {
+        effect: { reputation: -5 },
+        text: "He's faster than he looks, and he screams. Lights come on in the groundskeeper's hut and you have to run. (-5 reputation)"
+      }
+    },
+    {
+      text: "Drink from the rats in the crypt",
+      time: 1,
+      onlyWhenHungry: true,
+      effect: { blood: 10, charm: -1 },
+      result: "You hate yourself a little. It's barely enough, but the edge of the hunger dulls. (+10 blood, -1 charm)"
+    }
+  ]
+};
+
+// Seducing someone to feed works anywhere there are people around after dark.
+["college", "schoolyard", "friendshouse"].forEach(loc => {
+  FEEDING_SOURCES[loc] = [
+    {
+      text: "Lure someone somewhere quiet to feed",
+      time: 1,
+      require: { time: ["Evening", "Night"] },
+      check: { stat: "charm", target: 12, hungerPenalty: 10 },
+      success: {
+        effect: { blood: 25, charm: 2 },
+        text: "A few words, a look held a moment too long, and they follow you into the dark. Afterwards they remember only a pleasant dizziness. (+25 blood, +2 charm)"
+      },
+      fail: {
+        effect: { reputation: -5 },
+        text: "They see something in your eyes they don't like and back away. Someone nearby noticed. (-5 reputation)"
+      }
+    }
+  ];
+});
+
 // ---------- Save / load ----------
 
 function saveGame() {
@@ -305,6 +363,10 @@ function showPortrait(key, side = "right") {
 // Choices the engine always offers, depending on where you are.
 function systemChoices() {
   const extra = [];
+  (FEEDING_SOURCES[game.location] || []).forEach(c => {
+    if (c.onlyWhenHungry && !isHungry()) return;
+    extra.push({ ...c, feeding: true });
+  });
   if (game.location === "home") {
     extra.push({ text: "Sleep until morning", action: "sleep", system: true });
   }
@@ -317,12 +379,20 @@ function dialogue(speaker, text, choices, withSystemChoices) {
   document.getElementById("text").textContent = text;
   const box = document.getElementById("choices");
   box.innerHTML = "";
-  const list = (choices || []).slice(0, 6);
-  if (withSystemChoices) list.push(...systemChoices());
+  // Feeding choices go first so they're visible without scrolling;
+  // other system choices (like Sleep) go last.
+  const extra = withSystemChoices ? systemChoices() : [];
+  const list = [
+    ...extra.filter(c => c.feeding),
+    ...(choices || []).slice(0, 6),
+    ...extra.filter(c => !c.feeding)
+  ];
   list.forEach(c => {
+    const status = choiceStatus(c);
     const btn = document.createElement("button");
-    btn.className = c.system ? "choice system" : "choice";
-    btn.textContent = c.time ? `${c.text} (${c.time} AP)` : c.text;
+    btn.className = "choice" + (c.system ? " system" : "") + (c.feeding ? " feeding" : "");
+    btn.textContent = choiceLabel(c, status);
+    btn.disabled = !status.ok;
     btn.onclick = () => handleChoice(c);
     box.appendChild(btn);
   });
@@ -356,23 +426,50 @@ function runScene(sceneName) {
 }
 
 // Shown when a choice points at a scene nobody has written yet.
+// An unwritten location scene still counts as where you are, so "Back"
+// and the feeding choices keep working there.
 function showMissingScene(sceneName) {
   console.warn(`Bloodville: no scene named "${sceneName}".`);
+  const isLocation = Object.values(locations).some(l => l.scene === sceneName);
+  const choices = [{ text: "Open the map", action: "openMap" }];
+  if (isLocation) {
+    game.lastScene = sceneName;
+  } else {
+    choices.unshift({ text: "Back", action: "returnCurrent" });
+  }
   showScene(locations[game.location]?.bg || "#111");
-  dialogue("", `[This scene ("${sceneName}") hasn't been written yet.]`, [
-    { text: "Back", action: "returnCurrent" },
-    { text: "Open the map", action: "openMap" }
-  ], true);
+  dialogue("", `[This scene ("${sceneName}") hasn't been written yet.]`, choices, true);
 }
 
 // ---------- Choices ----------
 
+// Choice fields the engine understands (all optional):
+//   action:  scene name, "travel_<location>", or a built-in action
+//   effect:  { stat: change }, applied when the choice is picked
+//   time:    action points the choice costs
+//   result:  text shown after the effect, instead of going to a scene
+//   require: { stat: minimum, time: ["Evening", "Night"] }. If not met, the
+//            button is greyed out with the reason
+//   check:   { stat, target, hungerBonus, hungerPenalty }, a chance roll.
+//            Then success / fail: { effect, text, action } say what happens
+
 function handleChoice(choice) {
+  if (!choiceStatus(choice).ok) return;
   applyEffects(choice.effect);
   if (choice.time) spendAP(choice.time);
 
   if (isFrenzied()) {
     Builtins.frenzy();
+    return;
+  }
+
+  if (choice.check) {
+    resolveCheck(choice);
+    return;
+  }
+
+  if (choice.result) {
+    showSystem(choice.result);
     return;
   }
 
@@ -386,13 +483,75 @@ function handleChoice(choice) {
   }
 }
 
+// ---------- Requirements and stat checks ----------
+
+const STAT_LABELS = {
+  blood: "Blood", energy: "Energy", money: "Money", charm: "Charm",
+  strength: "Strength", reputation: "Reputation"
+};
+
+function isHungry() {
+  return game.blood <= HUNGER_WARNING || game.bloodDays >= MAX_BLOOD_DAYS - 1;
+}
+
+// Is the choice available right now? Returns { ok, reason }.
+function choiceStatus(choice) {
+  const req = choice.require;
+  if (!req) return { ok: true };
+  for (const key of Object.keys(req)) {
+    if (key === "time") {
+      if (!req.time.includes(game.time)) {
+        return { ok: false, reason: `only in the ${req.time.join(" or ").toLowerCase()}` };
+      }
+    } else if (typeof game[key] === "number" && game[key] < req[key]) {
+      const label = key === "money" ? `$${req[key]}` : `${STAT_LABELS[key] || key} ${req[key]}`;
+      return { ok: false, reason: `needs ${label}` };
+    }
+  }
+  return { ok: true };
+}
+
+// Chance of passing a check, 5–95%. Each point above or below the target
+// is worth 3%. Hunger makes some things easier (hunting) and some harder
+// (seduction).
+function checkChance(check) {
+  let chance = 50 + ((game[check.stat] || 0) - check.target) * 3;
+  if (isHungry()) chance += (check.hungerBonus || 0) - (check.hungerPenalty || 0);
+  return Math.round(Math.max(5, Math.min(95, chance)));
+}
+
+function choiceLabel(choice, status) {
+  const tags = [];
+  if (choice.time) tags.push(`${choice.time} AP`);
+  if (choice.check) tags.push(`${STAT_LABELS[choice.check.stat] || choice.check.stat} ${checkChance(choice.check)}%`);
+  let label = tags.length ? `${choice.text} (${tags.join(" · ")})` : choice.text;
+  if (!status.ok) label += ` — ${status.reason}`;
+  return label;
+}
+
+function resolveCheck(choice) {
+  const check = choice.check;
+  const chance = checkChance(check);
+  const passed = Math.random() * 100 < chance;
+  const outcome = (passed ? choice.success : choice.fail) || {};
+  note(`${STAT_LABELS[check.stat] || check.stat} check (${chance}%): ${passed ? "success" : "failed"}.`);
+  applyEffects(outcome.effect);
+  if (isFrenzied()) {
+    Builtins.frenzy();
+  } else if (outcome.action) {
+    runScene(outcome.action);
+  } else {
+    showSystem(outcome.text || (passed ? "It works." : "It doesn't work."));
+  }
+}
+
 // ---------- HUD and panels ----------
 
 function updateHUD() {
   const locName = locations[game.location]?.name || game.location;
   const pips = "●".repeat(game.actionPoints) + "○".repeat(AP_PER_SLOT - game.actionPoints);
   document.getElementById("time").textContent = `Day ${game.day} · ${game.time} ${pips} · ${locName}`;
-  const hungry = game.blood <= HUNGER_WARNING || game.bloodDays >= MAX_BLOOD_DAYS - 1;
+  const hungry = isHungry();
   const bloodEl = document.getElementById("blood-indicator");
   bloodEl.textContent = `Blood ${game.blood}`;
   bloodEl.classList.toggle("hungry", hungry);
@@ -409,6 +568,7 @@ function updateStatsPanel() {
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
     <p style="color:#ff4d4d;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
     <p style="color:#888;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>
+    <p style="color:#888;">Ways to feed: synthetic blood at the Dark Market, hunting in the Graveyard after dark (Strength), or luring someone away at the College, School Yard or Friend's House after dark (Charm).</p>
   `;
 }
 

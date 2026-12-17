@@ -37,7 +37,7 @@ body {
 }
 #speaker { color: #ff4d4d; font-weight: bold; font-size: 1.1em; }
 #text { line-height: 1.4; font-size: 1em; }
-#choices { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 220px; overflow-y: auto; }
+#choices { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; max-height: 45vh; overflow-y: auto; }
 .choice, .map-loc {
   background: #1a1a1a;
   border: 1px solid #8b0000;
@@ -138,3 +138,5 @@ body {
 .choice.system { border-color: #444; color: #bbb; }
 .map-loc:disabled { opacity: 0.4; }
 .stat-fill.energy { background: #2a6a8b; }
+.choice.feeding { border-color: #ff4d4d; background: #2a0d0d; }
+.choice:disabled { opacity: 0.45; border-color: #444; }

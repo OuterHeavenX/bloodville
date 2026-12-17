@@ -45,7 +45,9 @@ const DEFAULTS = {
   location: "home",
   lastScene: "homeMorning",
   flags: {},          // story flags, set with setFlags on a choice
-  relationships: {}   // filled from CHARACTERS in world.js
+  relationships: {},  // filled from CHARACTERS in world.js
+  events: {},         // { eventId: { count, lastDay } }
+  pendingEventChecks: [] // "morning" / "arrive", rolled at the next location scene
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -221,6 +223,7 @@ function advanceSlot() {
 
 function endDay(sleptAtHome) {
   game.day += 1;
+  queueEventCheck("morning");
   game.time = TIMES[0];
   game.actionPoints = AP_PER_SLOT;
   game.bloodDays = game.fedToday ? 0 : game.bloodDays + 1;
@@ -363,6 +366,7 @@ function systemChoices() {
 function dialogue(speaker, text, choices, withSystemChoices) {
   flushNotes();
   document.getElementById("speaker").textContent = speaker || "";
+  document.getElementById("speaker").classList.remove("event");
   document.getElementById("text").textContent = text;
   const box = document.getElementById("choices");
   box.innerHTML = "";
@@ -404,6 +408,15 @@ function runScene(sceneName) {
     saveGame();
     updateHUD();
     return;
+  }
+  // Events only interrupt a location's main scene, never a conversation.
+  if (sceneName === locations[game.location]?.scene) {
+    const event = rollEvents();
+    if (event) {
+      game.lastScene = sceneName; // where to go once the event is over
+      showEvent(event);
+      return;
+    }
   }
   const data = findScene(sceneName);
   if (data) {
@@ -645,6 +658,10 @@ function reputationReaction(id) {
 }
 
 const ParamActions = {
+  event(id) {
+    triggerEvent(id);
+  },
+
   person(id) {
     if (!CHARACTERS[id]) return showMissingScene(`person:${id}`);
     const ch = CHARACTERS[id];
@@ -678,6 +695,70 @@ const ParamActions = {
     showPerson(id, `${ch.feedText} (+${WILLING_FEED_BLOOD} blood)`, true);
   }
 };
+
+// ---------- Events ----------
+
+function queueEventCheck(trigger) {
+  if (!game.pendingEventChecks.includes(trigger)) game.pendingEventChecks.push(trigger);
+}
+
+// Can this event happen right now? Ignores its chance.
+function eventEligible(ev, triggers) {
+  if (!triggers.includes(ev.trigger)) return false;
+  if (ev.trigger === "morning" && game.time !== TIMES[0]) return false;
+  if (ev.location && ev.location !== game.location) return false;
+  if (ev.times && !ev.times.includes(game.time)) return false;
+  if (ev.maxReputation !== undefined && game.reputation > ev.maxReputation) return false;
+  if (ev.minReputation !== undefined && game.reputation < ev.minReputation) return false;
+  const log = game.events[ev.id];
+  if (log && ev.cooldown && game.day - log.lastDay < ev.cooldown) return false;
+  for (const id of Object.keys(ev.after || {})) {
+    if ((game.events[id]?.count || 0) < ev.after[id]) return false;
+  }
+  return true;
+}
+
+// Lower reputation makes reputation-driven events more likely.
+function eventChance(ev) {
+  if (ev.maxReputation === undefined) return ev.chance;
+  return ev.chance * (1 - game.reputation / (ev.maxReputation + 1));
+}
+
+// Roll any queued checks. Returns the event that fires, or null.
+// At most one event happens at a time.
+function rollEvents() {
+  const triggers = game.pendingEventChecks.splice(0);
+  if (!triggers.length) return null;
+  const eligible = EVENTS.filter(ev => eventEligible(ev, triggers));
+  // Shuffle so earlier events in the list don't always win.
+  for (let i = eligible.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
+  }
+  return eligible.find(ev => Math.random() < eventChance(ev)) || null;
+}
+
+function showEvent(ev) {
+  const log = game.events[ev.id] || (game.events[ev.id] = { count: 0, lastDay: 0 });
+  log.count += 1;
+  log.lastDay = game.day;
+  showScene(ev.bg || "#1a0606");
+  if (ev.portrait) showPortrait(ev.portrait, ev.side || "right");
+  const choices = ev.choices.map(c =>
+    (c.result || c.check || c.action) ? c : { ...c, action: "returnCurrent" });
+  dialogue(ev.speaker, ev.text, choices);
+  document.getElementById("speaker").classList.add("event");
+  saveGame();
+  updateHUD();
+}
+
+// Start an event directly, ignoring its conditions. Used by the
+// "event:<id>" action and handy for testing from the browser console.
+function triggerEvent(id) {
+  const ev = EVENTS.find(e => e.id === id);
+  if (ev) showEvent(ev);
+  else showMissingScene(`event:${id}`);
+}
 
 // ---------- Jobs ----------
 
@@ -792,6 +873,7 @@ function travelTo(locKey) {
     return;
   }
   game.location = locKey;
+  queueEventCheck("arrive");
   adjustStat("energy", -TRAVEL_ENERGY);
   spendAP(TRAVEL_AP);
   afterTimeChange(() => runScene(locations[locKey].scene));
@@ -834,5 +916,6 @@ document.getElementById("continue-btn").onclick = () => {
 showTitle();
 
 window.openMap = openMap;
+window.triggerEvent = triggerEvent;
 window.openStats = openStats;
 window.closePanel = closePanel;

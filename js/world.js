@@ -239,3 +239,203 @@ const CHARACTERS = {
     feedText: "Nyx offers her wrist before you can ask. \"I wanted to know what it feels like,\" she whispers."
   }
 };
+
+// ---------- Events ----------
+// Events interrupt you when you return to a location's main scene.
+//   trigger:  "morning" (the first time you're at a location's main scene
+//             after a new day starts) or "arrive" (after travelling there)
+//   location: only at this location (optional)
+//   times:    only at these times of day (optional)
+//   maxReputation: only at or below this reputation. The chance scales
+//             down from `chance` at 0 reputation to nothing just above it
+//   minReputation: only at or above this reputation (chance is flat)
+//   after:    { eventId: times } it must already have happened
+//   cooldown: days before it can happen again
+//   choices:  normal choices (checks, requires, effects, results...).
+//             A choice with no result/check/action just goes back.
+// Story scenes can also start an event with the action "event:<id>".
+
+const EVENTS = [
+  {
+    id: "policeVisit",
+    trigger: "morning",
+    location: "home",
+    maxReputation: 29,
+    chance: 0.45,
+    cooldown: 3,
+    speaker: "Detective Harrow",
+    text: "A knock at the door, too early. A tired man in a rumpled coat holds up a badge. \"Detective Harrow. There've been some reports about you. Mind if I ask a few questions?\" Behind you, Malrik has gone very still.",
+    choices: [
+      {
+        text: "Answer his questions politely",
+        check: { stat: "charm", target: 12, reputationMatters: true },
+        success: {
+          effect: { reputation: 3 },
+          text: "You keep your voice even and your answers boring. Harrow closes his notebook. \"Probably nothing, then.\" He doesn't sound convinced, but he leaves. (+3 reputation)"
+        },
+        fail: {
+          effect: { reputation: -2 },
+          text: "One answer too quick, one pause too long. Harrow writes something down and underlines it. \"I'll be seeing you.\" (-2 reputation)"
+        }
+      },
+      {
+        text: "Ask Vespera to vouch for you",
+        require: { affection: { vespera: 40 } },
+        effect: { reputation: 2 },
+        affection: { vespera: -2 },
+        result: "Vespera appears at your shoulder with coffee and a smile. \"Home all night, Detective. I'd have heard.\" Harrow looks from her to you, and lets it go. She doesn't meet your eyes after he leaves. (+2 reputation, -2 affection with Vespera)"
+      },
+      {
+        text: "Slip him some cash to go away ($60)",
+        require: { money: 60 },
+        effect: { money: -60 },
+        check: { stat: "charm", target: 10 },
+        success: {
+          text: "The money disappears into his coat. \"Must have been a mix-up.\" He's gone before the kettle boils. (-$60)"
+        },
+        fail: {
+          effect: { reputation: -5 },
+          text: "He pockets the money and gives you a long look. \"Attempted bribery. That's going in the report.\" (-$60, -5 reputation)"
+        }
+      },
+      {
+        text: "Shut the door in his face",
+        effect: { reputation: -3 },
+        affection: { malrik: -4 },
+        result: "The door slams. Through the wood you hear him laugh, once. Malrik doesn't say a word to you all morning. (-3 reputation, -4 affection with Malrik)"
+      }
+    ]
+  },
+  {
+    id: "policeStation",
+    trigger: "morning",
+    location: "home",
+    maxReputation: 14,
+    after: { policeVisit: 2 },
+    chance: 0.5,
+    cooldown: 4,
+    speaker: "Detective Harrow",
+    text: "Two officers this time, and a car idling at the kerb. Harrow waits in the passenger seat. \"Down to the station. Just a chat.\" It is not just a chat.",
+    choices: [
+      {
+        text: "Keep calm and answer carefully",
+        time: 2,
+        check: { stat: "charm", target: 15, reputationMatters: true },
+        success: {
+          effect: { reputation: 3 },
+          text: "Three hours under a buzzing light. You don't slip once. Eventually Harrow rubs his eyes and lets you go. (+3 reputation, 2 AP)"
+        },
+        fail: {
+          effect: { money: -50, energy: -20 },
+          text: "They find enough to fine you for: trespassing in the graveyard after dark. You walk home at noon, drained and lighter in the wallet. (-$50, -20 energy, 2 AP)"
+        }
+      },
+      {
+        text: "Demand a lawyer ($80)",
+        time: 1,
+        require: { money: 80 },
+        effect: { money: -80, reputation: 1 },
+        result: "The lawyer is expensive and very bored, and you're out within the hour. (-$80, +1 reputation, 1 AP)"
+      },
+      {
+        text: "Let the hunger show in your eyes",
+        time: 1,
+        check: { stat: "strength", target: 18, hungerBonus: 10 },
+        success: {
+          effect: { reputation: -5 },
+          text: "The young officer taking notes drops his pen. They let you go very quickly. Nobody in that room will forget your face. (-5 reputation, 1 AP)"
+        },
+        fail: {
+          effect: { reputation: -8, energy: -25, blood: -10 },
+          text: "It doesn't scare them. It gets you a night in a cell with the lights on. (-8 reputation, -25 energy, -10 blood, 1 AP)"
+        }
+      }
+    ]
+  },
+  {
+    id: "vigilantes",
+    trigger: "arrive",
+    location: "graveyard",
+    times: ["Evening", "Night"],
+    maxReputation: 9,
+    chance: 0.5,
+    cooldown: 2,
+    speaker: "",
+    text: "Torches between the headstones. Half a dozen townsfolk with sharpened stakes, and a priest who looks like he'd rather be anywhere else. Someone points at you. \"That's the one.\"",
+    choices: [
+      {
+        text: "Fight them off",
+        check: { stat: "strength", target: 18, hungerBonus: 10 },
+        success: {
+          effect: { reputation: -3, blood: 15, strength: 1 },
+          text: "You leave them groaning in the wet grass. One of them was bleeding, and you didn't waste it. (-3 reputation, +15 blood, +1 strength)"
+        },
+        fail: {
+          effect: { energy: -30, reputation: -2 },
+          text: "There are too many. A stake scrapes your ribs before you break free and run. (-30 energy, -2 reputation)"
+        }
+      },
+      {
+        text: "Talk them down",
+        check: { stat: "charm", target: 20, reputationMatters: true },
+        success: {
+          effect: { reputation: 4 },
+          text: "You speak softly, reasonably, like someone with nothing to hide. One by one the torches lower. The priest looks relieved. (+4 reputation)"
+        },
+        fail: {
+          effect: { energy: -20, reputation: -2 },
+          text: "The more you talk, the angrier they get. You run before it turns into something worse. (-20 energy, -2 reputation)"
+        }
+      },
+      {
+        text: "Run for home",
+        effect: { energy: -10 },
+        action: "travel_home"
+      }
+    ]
+  },
+  {
+    id: "vandalism",
+    trigger: "morning",
+    location: "home",
+    maxReputation: 19,
+    chance: 0.3,
+    cooldown: 5,
+    speaker: "",
+    text: "Broken glass in the hallway. Someone threw a brick through the front window in the night, and painted across the door in red: LEECH. Malrik is standing in the mess, staring at you.",
+    choices: [
+      {
+        text: "Pay for the repairs ($40)",
+        require: { money: 40 },
+        effect: { money: -40 },
+        affection: { malrik: 3 },
+        result: "You hand Malrik the money before he can ask. He looks at it for a long moment, then nods. (-$40, +3 affection with Malrik)"
+      },
+      {
+        text: "Clean it up yourself",
+        time: 1,
+        effect: { energy: -15 },
+        affection: { malrik: 1, vespera: 1 },
+        result: "It takes all morning to scrub the paint off. Vespera brings you gloves. Malrik brings you a second bucket without being asked. (-15 energy, +1 affection with Malrik and Vespera, 1 AP)"
+      },
+      {
+        text: "Find out who did it",
+        time: 1,
+        check: { stat: "strength", target: 14 },
+        success: {
+          effect: { reputation: -1 },
+          affection: { malrik: 2, nyx: 2 },
+          text: "Red paint on a neighbour's boy's sleeves. You have a quiet word. He won't do it again, and he'll tell everyone why. (-1 reputation, +2 affection with Malrik and Nyx, 1 AP)"
+        },
+        fail: {
+          text: "Nobody on the street saw anything. Nobody ever does. (1 AP)"
+        }
+      },
+      {
+        text: "Step over the glass and leave",
+        affection: { malrik: -5, vespera: -2 },
+        result: "You leave them to deal with it. The door shuts behind you on the sound of Vespera sweeping. (-5 affection with Malrik, -2 with Vespera)"
+      }
+    ]
+  }
+];

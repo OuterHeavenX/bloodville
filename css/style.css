@@ -146,3 +146,4 @@ body {
 #contacts { display: flex; flex-direction: column; gap: 14px; }
 .contact .tier { color: #b39ddb; }
 .contact .where { color: #888; font-size: 0.85em; margin-top: 4px; }
+#speaker.event::before { content: "⚠ "; color: #d9a441; }

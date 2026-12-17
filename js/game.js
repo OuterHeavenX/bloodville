@@ -118,6 +118,7 @@ const portraits = {
   vendor: "imagine_images/vendor.jpg",
   admirer: "imagine_images/admirer.jpg",
   fortune_teller: "imagine_images/fortune_teller.jpg",
+  isolde: "imagine_images/isolde.jpg", // not drawn yet: the stage stays empty until it exists
   councilwoman: "imagine_images/councilwoman.jpg"
 };
 
@@ -429,7 +430,7 @@ const PORTRAIT_NAMES = {
   stepmom: "Vespera", dad: "Malrik", sable: "Sable", nyx: "Nyx",
   harrow: "Detective Harrow", townsfolk: "Townsfolk", corvin: "Corvin Ashe",
   ren: "Ren", mira: "Mira Kell", vendor: "Blood vendor", admirer: "Student",
-  fortune_teller: "Fortune teller", councilwoman: "Councilwoman"
+  fortune_teller: "Fortune teller", councilwoman: "Councilwoman", isolde: "Isolde Vane"
 };
 
 function portraitName(key) {
@@ -495,6 +496,8 @@ function systemChoices() {
     }
     extra.push({ text: "Sleep until morning", action: "sleep", system: true });
   }
+  // Story chapters can add choices to a place (see chapter2.js).
+  if (typeof locationExtras === "function") extra.push(...locationExtras(game.location));
   return extra;
 }
 
@@ -936,6 +939,7 @@ function showPerson(id, text, mood) {
   }
   dialogue(ch.name, text, [
     ...arcChoices(id),
+    ...(typeof personExtras === "function" && !gone ? personExtras(id) : []),
     { text: "Spend time together", time: 1, action: `talk:${id}`, disabledReason: once },
     { text: `Give a gift ($${GIFT_COST})`, time: 1, action: `gift:${id}`, disabledReason: once,
       require: { money: GIFT_COST }, effect: { money: -GIFT_COST } },
@@ -1079,6 +1083,7 @@ function eventEligible(ev, triggers) {
   if (ev.flags && !ev.flags.every(f => game.flags[f])) return false;
   if (ev.minDay && game.day < ev.minDay) return false;
   if (ev.minSuspicion !== undefined && game.suspicion < ev.minSuspicion) return false;
+  if (ev.when && !ev.when(game)) return false;
   return true;
 }
 
@@ -1108,6 +1113,8 @@ function rollEvents() {
     const j = Math.floor(Math.random() * (i + 1));
     [eligible[i], eligible[j]] = [eligible[j], eligible[i]];
   }
+  // Story turning points (priority: true) go before everything else.
+  eligible.sort((a, b) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0));
   return eligible.find(ev => Math.random() < eventChance(ev)) || null;
 }
 
@@ -1185,6 +1192,7 @@ function updateStatsPanel() {
     <p><b>Strength:</b> ${game.strength}</p>
     <p><b>Reputation:</b> ${game.reputation} (${reputationTier().name})</p>
     <p><b>Police suspicion:</b> ${game.suspicion}</p><div class="stat-bar"><div class="stat-fill suspicion" style="width:${game.suspicion}%"></div></div>
+    ${typeof chapterStatus === "function" ? chapterStatus() : ""}
     ${game.flags.caseOpen ? `<p><b>The Kell case:</b> ${game.flags.caseClosed ? "closed" : `${caseClues()}/${CASE_CLUES.length} clues`}</p>` : ""}
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
     <p style="color:#c8102e;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>

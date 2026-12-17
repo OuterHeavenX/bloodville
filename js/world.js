@@ -890,6 +890,7 @@ EVENTS.push(
   },
   {
     id: "harrowArrest",
+    priority: true,
     trigger: "morning",
     location: "home",
     flags: ["caseOpen"],

@@ -140,3 +140,9 @@ body {
 .stat-fill.energy { background: #2a6a8b; }
 .choice.feeding { border-color: #ff4d4d; background: #2a0d0d; }
 .choice:disabled { opacity: 0.45; border-color: #444; }
+.choice.person { border-color: #7a5ab8; background: #1a1328; }
+.choice.work { border-color: #b8913a; background: #231c0d; }
+.stat-fill.affection { background: #7a5ab8; }
+#contacts { display: flex; flex-direction: column; gap: 14px; }
+.contact .tier { color: #b39ddb; }
+.contact .where { color: #888; font-size: 0.85em; margin-top: 4px; }

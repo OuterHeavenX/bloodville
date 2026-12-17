@@ -43,10 +43,22 @@ const DEFAULTS = {
   bloodDays: 0,
   fedToday: false,
   location: "home",
-  lastScene: "homeMorning"
+  lastScene: "homeMorning",
+  flags: {},          // story flags, set with setFlags on a choice
+  relationships: {}   // filled from CHARACTERS in world.js
 };
 
-const game = { ...DEFAULTS };
+// A fresh copy of the starting state (DEFAULTS holds nested objects, so
+// it must never be assigned directly or it would be shared and mutated).
+function freshState() {
+  const state = structuredClone(DEFAULTS);
+  Object.keys(CHARACTERS).forEach(id => {
+    state.relationships[id] = { affection: CHARACTERS[id].affection, lastTalkDay: 0, lastFedDay: -99 };
+  });
+  return state;
+}
+
+const game = freshState();
 
 const portraits = {
   protagonist: "imagine_images/909d874f-6431-4f3c-a1f3-cffb1dced47a.jpg",
@@ -77,63 +89,6 @@ const locations = {
   friendshouse: { name: "Friend's House", bg: "#1a1a2a", scene: "friendshouse" }
 };
 
-// Ways to feed, offered at each location on top of the scene's own choices.
-// They use the same choice fields as story scenes (see handleChoice).
-const FEEDING_SOURCES = {
-  market: [
-    {
-      text: "Buy synthetic blood ($50)",
-      time: 1,
-      require: { money: 50 },
-      effect: { money: -50, blood: 30 },
-      result: "The vendor slides a cold bag across the counter without meeting your eyes. It's thin and tastes of plastic, but the hunger eases. (+30 blood, -$50)"
-    }
-  ],
-  graveyard: [
-    {
-      text: "Hunt for prey",
-      time: 1,
-      require: { time: ["Evening", "Night"], energy: 15 },
-      effect: { energy: -15 },
-      check: { stat: "strength", target: 15, hungerBonus: 10 },
-      success: {
-        effect: { blood: 35, strength: 2 },
-        text: "A drifter cutting through the headstones. You are on him before he can turn. Warm blood, the real thing. You leave him dazed but breathing. (+35 blood, +2 strength)"
-      },
-      fail: {
-        effect: { reputation: -5 },
-        text: "He's faster than he looks, and he screams. Lights come on in the groundskeeper's hut and you have to run. (-5 reputation)"
-      }
-    },
-    {
-      text: "Drink from the rats in the crypt",
-      time: 1,
-      onlyWhenHungry: true,
-      effect: { blood: 10, charm: -1 },
-      result: "You hate yourself a little. It's barely enough, but the edge of the hunger dulls. (+10 blood, -1 charm)"
-    }
-  ]
-};
-
-// Seducing someone to feed works anywhere there are people around after dark.
-["college", "schoolyard", "friendshouse"].forEach(loc => {
-  FEEDING_SOURCES[loc] = [
-    {
-      text: "Lure someone somewhere quiet to feed",
-      time: 1,
-      require: { time: ["Evening", "Night"] },
-      check: { stat: "charm", target: 12, hungerPenalty: 10 },
-      success: {
-        effect: { blood: 25, charm: 2 },
-        text: "A few words, a look held a moment too long, and they follow you into the dark. Afterwards they remember only a pleasant dizziness. (+25 blood, +2 charm)"
-      },
-      fail: {
-        effect: { reputation: -5 },
-        text: "They see something in your eyes they don't like and back away. Someone nearby noticed. (-5 reputation)"
-      }
-    }
-  ];
-});
 
 // ---------- Save / load ----------
 
@@ -159,14 +114,22 @@ function loadGame() {
   } catch (e) {
     console.warn("Bloodville: save data is corrupt, starting fresh.", e);
   }
-  Object.assign(game, DEFAULTS, data || {});
+  const fresh = freshState();
+  Object.assign(game, fresh, data || {});
+  game.flags = { ...(data && data.flags) };
+  // Keep saved relationships and add any characters introduced since.
+  game.relationships = fresh.relationships;
+  Object.keys(fresh.relationships).forEach(id => {
+    const saved = data && data.relationships && data.relationships[id];
+    if (saved) Object.assign(game.relationships[id], saved);
+  });
   game.saveVersion = SAVE_VERSION;
   if (!TIMES.includes(game.time)) game.time = TIMES[0];
   Object.keys(STAT_RANGES).forEach(stat => setStat(stat, game[stat]));
 }
 
 function newGame(name) {
-  Object.assign(game, DEFAULTS, { name });
+  Object.assign(game, freshState(), { name });
   saveGame();
 }
 
@@ -190,6 +153,16 @@ function applyEffects(effect) {
     adjustStat(stat, effect[stat]);
     if (stat === "blood" && effect[stat] > 0) feed();
   });
+}
+
+// Everything a choice or check outcome can change.
+function applyOutcome(o) {
+  if (!o) return;
+  applyEffects(o.effect);
+  if (o.affection) {
+    Object.keys(o.affection).forEach(id => changeAffection(id, o.affection[id]));
+  }
+  (o.setFlags || []).forEach(f => { game.flags[f] = true; });
 }
 
 // Call whenever the player drinks blood.
@@ -311,10 +284,11 @@ const Builtins = {
   frenzy() {
     adjustStat("reputation", -15);
     adjustStat("energy", -20);
+    Object.keys(game.relationships).forEach(id => changeAffection(id, -FRENZY_AFFECTION_LOSS, true));
     setStat("blood", 25);
     feed();
     showScene("#3a0000");
-    dialogue("", "The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy)", [
+    dialogue("", `The hunger takes you. When you come back to yourself there is blood on your hands and a gap in your memory. Someone saw something. People will talk. (-15 reputation, -20 energy, -${FRENZY_AFFECTION_LOSS} affection with everyone)`, [
       { text: "Pull yourself together", action: "returnLocation" }
     ]);
     saveGame();
@@ -365,8 +339,14 @@ function systemChoices() {
   const extra = [];
   (FEEDING_SOURCES[game.location] || []).forEach(c => {
     if (c.onlyWhenHungry && !isHungry()) return;
-    extra.push({ ...c, feeding: true });
+    extra.push({ ...c, feeding: true, front: true });
   });
+  presentCharacters().forEach(id => {
+    const ch = CHARACTERS[id];
+    extra.push({ text: `${ch.name} is here (${tierName(id)})`, action: `person:${id}`, person: true, front: true });
+  });
+  const job = JOBS[game.location];
+  if (job) extra.push(jobChoice(job));
   if (game.location === "home") {
     extra.push({ text: "Sleep until morning", action: "sleep", system: true });
   }
@@ -379,18 +359,19 @@ function dialogue(speaker, text, choices, withSystemChoices) {
   document.getElementById("text").textContent = text;
   const box = document.getElementById("choices");
   box.innerHTML = "";
-  // Feeding choices go first so they're visible without scrolling;
-  // other system choices (like Sleep) go last.
+  // Feeding, people and work go first so they're visible without
+  // scrolling; other system choices (like Sleep) go last.
   const extra = withSystemChoices ? systemChoices() : [];
   const list = [
-    ...extra.filter(c => c.feeding),
+    ...extra.filter(c => c.front),
     ...(choices || []).slice(0, 6),
-    ...extra.filter(c => !c.feeding)
+    ...extra.filter(c => !c.front)
   ];
   list.forEach(c => {
     const status = choiceStatus(c);
     const btn = document.createElement("button");
-    btn.className = "choice" + (c.system ? " system" : "") + (c.feeding ? " feeding" : "");
+    btn.className = "choice" + (c.system ? " system" : "") + (c.feeding ? " feeding" : "") +
+      (c.person ? " person" : "") + (c.work ? " work" : "");
     btn.textContent = choiceLabel(c, status);
     btn.disabled = !status.ok;
     btn.onclick = () => handleChoice(c);
@@ -409,6 +390,14 @@ function findScene(name) {
 }
 
 function runScene(sceneName) {
+  // "verb:argument" actions, such as "person:nyx"
+  const [verb, arg] = sceneName.split(":");
+  if (arg && ParamActions[verb]) {
+    ParamActions[verb](arg);
+    saveGame();
+    updateHUD();
+    return;
+  }
   const data = findScene(sceneName);
   if (data) {
     game.lastScene = sceneName;
@@ -448,14 +437,17 @@ function showMissingScene(sceneName) {
 //   effect:  { stat: change }, applied when the choice is picked
 //   time:    action points the choice costs
 //   result:  text shown after the effect, instead of going to a scene
-//   require: { stat: minimum, time: ["Evening", "Night"] }. If not met, the
-//            button is greyed out with the reason
+//   affection: { characterId: change }
+//   setFlags: ["flagName"], story flags that stay set
+//   require: { stat: minimum, time: ["Evening", "Night"],
+//              affection: { characterId: minimum }, flags: ["flagName"] }.
+//            If not met, the button is greyed out with the reason
 //   check:   { stat, target, hungerBonus, hungerPenalty }, a chance roll.
 //            Then success / fail: { effect, text, action } say what happens
 
 function handleChoice(choice) {
   if (!choiceStatus(choice).ok) return;
-  applyEffects(choice.effect);
+  applyOutcome(choice);
   if (choice.time) spendAP(choice.time);
 
   if (isFrenzied()) {
@@ -496,10 +488,19 @@ function isHungry() {
 
 // Is the choice available right now? Returns { ok, reason }.
 function choiceStatus(choice) {
+  if (choice.disabledReason) return { ok: false, reason: choice.disabledReason };
   const req = choice.require;
   if (!req) return { ok: true };
   for (const key of Object.keys(req)) {
-    if (key === "time") {
+    if (key === "affection") {
+      for (const id of Object.keys(req.affection)) {
+        if (getAffection(id) < req.affection[id]) {
+          return { ok: false, reason: `needs ${CHARACTERS[id]?.name || id} at ${req.affection[id]} affection` };
+        }
+      }
+    } else if (key === "flags") {
+      if (!req.flags.every(f => game.flags[f])) return { ok: false, reason: "not yet" };
+    } else if (key === "time") {
       if (!req.time.includes(game.time)) {
         return { ok: false, reason: `only in the ${req.time.join(" or ").toLowerCase()}` };
       }
@@ -535,7 +536,7 @@ function resolveCheck(choice) {
   const passed = Math.random() * 100 < chance;
   const outcome = (passed ? choice.success : choice.fail) || {};
   note(`${STAT_LABELS[check.stat] || check.stat} check (${chance}%): ${passed ? "success" : "failed"}.`);
-  applyEffects(outcome.effect);
+  applyOutcome(outcome);
   if (isFrenzied()) {
     Builtins.frenzy();
   } else if (outcome.action) {
@@ -543,6 +544,112 @@ function resolveCheck(choice) {
   } else {
     showSystem(outcome.text || (passed ? "It works." : "It doesn't work."));
   }
+}
+
+// ---------- Relationships ----------
+
+function getAffection(id) {
+  return game.relationships[id]?.affection ?? 0;
+}
+
+function tierName(id) {
+  const a = getAffection(id);
+  return AFFECTION_TIERS.filter(t => a >= t.min).pop().name;
+}
+
+function changeAffection(id, amount, quiet) {
+  const rel = game.relationships[id];
+  if (!rel) return;
+  const before = tierName(id);
+  rel.affection = Math.max(0, Math.min(100, rel.affection + amount));
+  const after = tierName(id);
+  if (!quiet && after !== before) {
+    note(`${CHARACTERS[id].name} now feels ${after.toLowerCase()} towards you.`);
+  }
+}
+
+// Characters whose schedule puts them here right now.
+function presentCharacters() {
+  return Object.keys(CHARACTERS).filter(id => CHARACTERS[id].schedule[game.time] === game.location);
+}
+
+function talkedToday(id) {
+  return game.relationships[id].lastTalkDay === game.day;
+}
+
+function showPerson(id, text, happy) {
+  const ch = CHARACTERS[id];
+  showScene(locations[game.location]?.bg || "#111");
+  showPortrait(happy ? ch.happyPortrait : ch.portrait, "right");
+  const rel = game.relationships[id];
+  const gone = presentCharacters().includes(id) ? null : `${ch.name} has gone`;
+  const once = gone || (talkedToday(id) ? `already spent time with ${ch.name} today` : null);
+  const daysSinceFed = game.day - rel.lastFedDay;
+  let feedBlock = gone;
+  if (!gone && daysSinceFed < WILLING_FEED_COOLDOWN) {
+    feedBlock = `${ch.name} needs ${WILLING_FEED_COOLDOWN - daysSinceFed} more day(s) to recover`;
+  }
+  dialogue(ch.name, text, [
+    { text: "Spend time together", time: 1, action: `talk:${id}`, disabledReason: once },
+    { text: `Give a gift ($${GIFT_COST})`, time: 1, action: `gift:${id}`, disabledReason: once,
+      require: { money: GIFT_COST }, effect: { money: -GIFT_COST } },
+    { text: "Ask to feed from them", time: 1, action: `feedFrom:${id}`, feeding: true,
+      disabledReason: feedBlock, require: { affection: { [id]: WILLING_FEED_AFFECTION } } },
+    { text: "Leave", action: "returnCurrent" }
+  ]);
+}
+
+const ParamActions = {
+  person(id) {
+    if (!CHARACTERS[id]) return showMissingScene(`person:${id}`);
+    const ch = CHARACTERS[id];
+    showPerson(id, `${ch.name} is here. (${tierName(id)}, ${getAffection(id)} affection)`);
+  },
+
+  talk(id) {
+    const ch = CHARACTERS[id];
+    const gain = TALK_GAIN + Math.floor(game.charm / 10);
+    game.relationships[id].lastTalkDay = game.day;
+    const close = getAffection(id) >= AFFECTION_TIERS[2].min;
+    const line = Story.random(close ? ch.lines.high : ch.lines.low);
+    changeAffection(id, gain);
+    showPerson(id, `${line} (+${gain} affection)`, true);
+  },
+
+  gift(id) {
+    const ch = CHARACTERS[id];
+    game.relationships[id].lastTalkDay = game.day;
+    changeAffection(id, GIFT_GAIN);
+    showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (+${GIFT_GAIN} affection)`, true);
+  },
+
+  feedFrom(id) {
+    const ch = CHARACTERS[id];
+    game.relationships[id].lastFedDay = game.day;
+    adjustStat("blood", WILLING_FEED_BLOOD);
+    feed();
+    showPerson(id, `${ch.feedText} (+${WILLING_FEED_BLOOD} blood)`, true);
+  }
+};
+
+// ---------- Jobs ----------
+
+function jobPay(job) {
+  return job.pay + Math.floor((game[job.payStat] || 0) / 2);
+}
+
+function jobChoice(job) {
+  const pay = jobPay(job);
+  const statLabel = STAT_LABELS[job.payStat] || job.payStat;
+  return {
+    text: `Work: ${job.text} (+$${pay})`,
+    time: 1,
+    work: true,
+    front: true,
+    require: { time: job.times, energy: job.energy },
+    effect: { energy: -job.energy, money: pay, [job.payStat]: 1 },
+    result: `${job.result} (+$${pay}, -${job.energy} energy, +1 ${statLabel.toLowerCase()})`
+  };
 }
 
 // ---------- HUD and panels ----------
@@ -568,7 +675,7 @@ function updateStatsPanel() {
     <p><b>Action points:</b> ${game.actionPoints}/${AP_PER_SLOT} (${game.time})</p>
     <p style="color:#ff4d4d;"><b>Days without blood:</b> ${game.bloodDays}/${MAX_BLOOD_DAYS}</p>
     <p style="color:#888;">Blood drops by ${BLOOD_DECAY} each day. Going ${MAX_BLOOD_DAYS} days without feeding, or running out of blood, sends you into a frenzy.</p>
-    <p style="color:#888;">Ways to feed: synthetic blood at the Dark Market, hunting in the Graveyard after dark (Strength), or luring someone away at the College, School Yard or Friend's House after dark (Charm).</p>
+    <p style="color:#888;">Ways to feed: synthetic blood at the Dark Market, hunting in the Graveyard after dark (Strength), or luring someone away at the College, School Yard or Friend's House after dark (Charm). People who trust you (affection ${WILLING_FEED_AFFECTION}+) may let you feed from them.</p>
   `;
 }
 
@@ -578,6 +685,22 @@ function openStats() {
 }
 
 function openPhone() {
+  const list = document.getElementById("contacts");
+  list.innerHTML = "";
+  Object.keys(CHARACTERS).forEach(id => {
+    const ch = CHARACTERS[id];
+    const where = Object.keys(ch.schedule)
+      .map(t => `${t}: ${locations[ch.schedule[t]]?.name || ch.schedule[t]}`).join(", ");
+    const div = document.createElement("div");
+    div.className = "contact";
+    div.innerHTML = `<p><b></b> <span class="tier"></span></p>
+      <div class="stat-bar"><div class="stat-fill affection" style="width:${getAffection(id)}%"></div></div>
+      <p class="where"></p>`;
+    div.querySelector("b").textContent = ch.name;
+    div.querySelector(".tier").textContent = `${tierName(id)} (${getAffection(id)})`;
+    div.querySelector(".where").textContent = `Usually around: ${where}`;
+    list.appendChild(div);
+  });
   document.getElementById("phone-panel").style.display = "flex";
 }
 

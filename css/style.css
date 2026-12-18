@@ -695,4 +695,6 @@ html[data-textsize="l"] .choice { font-size: 1.08em; }
   padding: 5px 10px;
 }
 .perk button:disabled { opacity: 0.35; background: #2a1a20; border-color: var(--edge); }
-#time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#time { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#blood-indicator { flex: none; white-space: nowrap; }
+@media (min-width: 760px) { #time { flex: none; } }

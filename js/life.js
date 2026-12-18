@@ -184,7 +184,7 @@ window.Life = {
 
   dateLabel() {
     const c = calendar();
-    return `${c.weekday.slice(0, 3)} \u00b7 Day ${game.day}`;
+    return `${c.weekday.slice(0, 3)} ${game.day}`;
   },
 
   // ---- events from game.js ----
@@ -240,6 +240,7 @@ window.Life = {
     game.today = freshToday();
     rollWants();
     const c = calendar();
+    if (c.seasonDay === 1 && game.day > 1) window.Townsfolk?.seasonTurn();
     if (c.seasonDay === 1 && game.day > 1) note(`${c.season} has come to Bloodville${c.season === "Autumn" ? `: year ${c.year} of your new life` : ""}.`);
     const h = holiday();
     if (h) note(h.text);

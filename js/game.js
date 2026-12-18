@@ -63,7 +63,10 @@ const DEFAULTS = {
   resolve: 0,         // points from wants, spent on perks
   perks: {},
   careers: {},        // { job: shifts worked }
-  visited: { home: true }
+  visited: { home: true },
+  townsfolk: [],      // people who come and go (townsfolk.js)
+  folkSeq: 0,
+  folkStarted: false
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -503,6 +506,7 @@ function systemChoices() {
     const ch = CHARACTERS[id];
     extra.push({ text: `${ch.name} is here (${tierName(id)})`, action: `person:${id}`, person: true, front: true });
   });
+  if (window.Townsfolk) extra.push(...Townsfolk.choices());
   (JOBS[game.location] || []).forEach(job => extra.push(jobChoice(job)));
   if (game.location === "home") {
     if (game.flags.caseOpen && !game.flags.caseClosed) {
@@ -1247,6 +1251,18 @@ function openPhone() {
     div.querySelector("b").textContent = ch.name;
     div.querySelector(".tier").textContent = `${tierName(id)} (${getAffection(id)})`;
     div.querySelector(".where").textContent = `Usually around: ${where}`;
+    list.appendChild(div);
+  });
+  // Townsfolk you've got to know.
+  (game.townsfolk || []).filter(f => f.met && f.affection >= 20).forEach(f => {
+    const div = document.createElement("div");
+    div.className = "contact";
+    div.innerHTML = `<p><b></b> <span class="tier"></span></p>
+      <div class="stat-bar"><div class="stat-fill affection" style="width:${f.affection}%"></div></div>
+      <p class="where"></p>`;
+    div.querySelector("b").textContent = f.name;
+    div.querySelector(".tier").textContent = `(${f.affection})`;
+    div.querySelector(".where").textContent = `${ROLES[f.role].label}. Usually around: ${Object.keys(f.schedule).map(t => `${t}: ${locations[f.schedule[t]].name}`).join(", ")}`;
     list.appendChild(div);
   });
   window.Sys?.fillMessages();

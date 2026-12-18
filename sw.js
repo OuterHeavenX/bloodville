@@ -3,12 +3,12 @@
 // and sprites are stored the first time they're shown. Bump CACHE when you
 // release a new version so players get it (old caches are then deleted).
 
-const CACHE = "bloodville-v2";
+const CACHE = "bloodville-v3";
 
 const CORE = [
   "./", "index.html", "manifest.json", "css/style.css",
   "js/story.js", "js/es.js", "js/scenes.js", "js/storylines.js", "js/world.js",
-  "js/chapter2.js", "js/game.js", "js/systems.js",
+  "js/chapter2.js", "js/game.js", "js/houses.js", "js/systems.js",
   "fonts/bangers.woff2", "fonts/comicneue-400.woff2", "fonts/comicneue-700.woff2",
   "backgrounds/home.jpg", "backgrounds/college.jpg", "backgrounds/schoolyard.jpg",
   "backgrounds/graveyard.jpg", "backgrounds/market.jpg", "backgrounds/friendshouse.jpg", "backgrounds/map.jpg",

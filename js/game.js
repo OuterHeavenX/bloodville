@@ -1274,6 +1274,13 @@ function openMap() {
     } else {
       spot.onclick = () => travelTo(key);
     }
+    // Houses get a name plate over the picture's own label.
+    if (locations[key].tag) {
+      const tag = document.createElement("b");
+      tag.className = "map-tag";
+      tag.textContent = locations[key].tag;
+      spot.appendChild(tag);
+    }
     art.appendChild(spot);
   });
   view.appendChild(art);

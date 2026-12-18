@@ -55,7 +55,15 @@ const DEFAULTS = {
   daily: {},          // { choiceKey: day it was last done }, for once-a-day choices
   arcs: {},           // { characterId: { step, lastDay } }, storyline progress
   messages: [],       // phone texts: { id, from, text, day, read }
-  hints: {}           // tutorial hints already shown
+  hints: {},          // tutorial hints already shown
+  // Everyday life (life.js)
+  today: null,        // what you've done today, for wants
+  wants: [],          // today's small goals
+  wantsDay: 0,
+  resolve: 0,         // points from wants, spent on perks
+  perks: {},
+  careers: {},        // { job: shifts worked }
+  visited: { home: true }
 };
 
 // A fresh copy of the starting state (DEFAULTS holds nested objects, so
@@ -199,6 +207,7 @@ function setStat(stat, value) {
 function adjustStat(stat, amount) {
   if (typeof game[stat] !== "number") return;
   const before = stat === "reputation" ? reputationTier().name : null;
+  if (stat === "suspicion") window.Life?.onSuspicion(amount);
   setStat(stat, game[stat] + amount);
   if (before && reputationTier().name !== before) {
     note(`Your reputation has changed: people now see you as ${reputationTier().name.toLowerCase()}.`);
@@ -215,6 +224,7 @@ function applyEffects(effect) {
     if (stat === "actionPoints") return; // time is spent with choice.time
     adjustStat(stat, effect[stat]);
     if (stat === "blood" && effect[stat] > 0) feed();
+    if (stat === "money") window.Life?.onMoney(effect[stat]);
   });
 }
 
@@ -230,6 +240,7 @@ function applyOutcome(o) {
 
 // Call whenever the player drinks blood.
 function feed() {
+  window.Life?.onFeed();
   game.fedToday = true;
   game.bloodDays = 0;
 }
@@ -269,16 +280,19 @@ function advanceSlot() {
 }
 
 function endDay(sleptAtHome) {
+  window.Life?.endOfDay(sleptAtHome);
   game.day += 1;
   queueEventCheck("morning");
   game.time = TIMES[0];
   game.actionPoints = AP_PER_SLOT;
   game.bloodDays = game.fedToday ? 0 : game.bloodDays + 1;
   game.fedToday = false;
-  adjustStat("blood", -BLOOD_DECAY);
-  adjustStat("energy", sleptAtHome ? SLEEP_ENERGY : COLLAPSE_ENERGY);
-  adjustStat("suspicion", -SUSPICION_DECAY);
-  note(`Day ${game.day} begins. Your blood thins overnight (-${BLOOD_DECAY}).`);
+  const decay = BLOOD_DECAY - (window.Life?.bloodDecayReduction() || 0);
+  adjustStat("blood", -decay);
+  adjustStat("energy", (sleptAtHome ? SLEEP_ENERGY : COLLAPSE_ENERGY) + (window.Life?.sleepBonus(sleptAtHome) || 0));
+  adjustStat("suspicion", -(SUSPICION_DECAY + (window.Life?.suspicionDecayBonus() || 0)));
+  note(`${window.Life ? Life.calendar().weekday + ", day" : "Day"} ${game.day} begins. Your blood thins overnight (-${decay}).`);
+  window.Life?.newDay();
 
   window.Sys?.onNewDay();
   if (game.bloodDays === MAX_BLOOD_DAYS - 1) {
@@ -498,12 +512,14 @@ function systemChoices() {
   }
   // Story chapters can add choices to a place (see chapter2.js).
   if (typeof locationExtras === "function") extra.push(...locationExtras(game.location));
+  if (window.Life) extra.push(...Life.locationChoices(game.location));
   return extra;
 }
 
 // Show a moment: its text in the dialogue box, a page at a time, then its
 // choices. opts.event marks an event (the name box gets a warning style).
 function dialogue(speaker, text, choices, withSystemChoices, opts = {}) {
+  window.Life?.checkWants();
   window.Sys?.beforeDialogue(withSystemChoices);
   castStage();
   flushNotes().forEach(toast);
@@ -741,6 +757,7 @@ function showMissingScene(sceneName) {
 function handleChoice(choice) {
   if (!choiceStatus(choice).ok) return;
   window.Sys?.onChoice(choice);
+  window.Life?.onChoice(choice);
   if (choice.daily) game.daily[choice.daily] = game.day;
   if (choice.arc) advanceArc(choice.arc);
   applyOutcome(choice);
@@ -826,6 +843,7 @@ function checkChance(check) {
   let chance = 50 + ((game[check.stat] || 0) - check.target) * 3;
   if (isHungry()) chance += (check.hungerBonus || 0) - (check.hungerPenalty || 0);
   if (check.reputationMatters) chance += reputationTier().modifier * 5;
+  chance += window.Life?.checkBonus(check) || 0;
   return Math.round(Math.max(5, Math.min(95, chance)));
 }
 
@@ -870,6 +888,7 @@ function resolveCheck(choice) {
   const passed = Math.random() * 100 < chance;
   const outcome = (passed ? choice.success : choice.fail) || {};
   window.Sys?.sfx(passed ? "success" : "fail");
+  window.Life?.onCheck(passed);
   note(`${STAT_LABELS[check.stat] || check.stat} check (${chance}%): ${passed ? "success" : "failed"}.`);
   applyOutcome(outcome);
   if (isFrenzied()) {
@@ -1033,8 +1052,9 @@ const ParamActions = {
 
   talk(id) {
     const ch = CHARACTERS[id];
-    const gain = affectionGain(id, TALK_GAIN + Math.floor(game.charm / 10));
+    const gain = affectionGain(id, TALK_GAIN + Math.floor(game.charm / 10) + (window.Life?.talkBonus() || 0));
     game.relationships[id].lastTalkDay = game.day;
+    window.Life?.onPeople(id);
     const close = getAffection(id) >= AFFECTION_TIERS[2].min;
     const line = Story.random(close ? ch.lines.high : ch.lines.low);
     changeAffection(id, gain);
@@ -1045,6 +1065,7 @@ const ParamActions = {
   gift(id) {
     const ch = CHARACTERS[id];
     game.relationships[id].lastTalkDay = game.day;
+    window.Life?.onPeople(id, true);
     const gain = affectionGain(id, GIFT_GAIN);
     changeAffection(id, gain);
     showPerson(id, `You give ${ch.name} a small gift. It's clearly appreciated. (${signed(gain)} affection${reputationNote(id)})`, gain === 0 ? "annoyed" : "happy");
@@ -1053,6 +1074,7 @@ const ParamActions = {
   feedFrom(id) {
     const ch = CHARACTERS[id];
     game.relationships[id].lastFedDay = game.day;
+    window.Life?.onPeople(id);
     adjustStat("blood", WILLING_FEED_BLOOD);
     feed();
     showPerson(id, `${ch.feedText} (+${WILLING_FEED_BLOOD} blood)`, ch.feedMood || "happy");
@@ -1144,7 +1166,8 @@ function triggerEvent(id) {
 // ---------- Jobs ----------
 
 function jobPay(job) {
-  return job.pay + Math.floor((game[job.payStat] || 0) / 2);
+  const base = job.pay + Math.floor((game[job.payStat] || 0) / 2);
+  return Math.round(base * (window.Life?.payMultiplier(job.text) || 1));
 }
 
 function jobChoice(job) {
@@ -1159,10 +1182,12 @@ function jobChoice(job) {
     effect.reputation = job.reputation;
     summary.push(`${signed(job.reputation)} reputation`);
   }
+  const rank = window.Life?.rankName(job.text);
   return {
-    text: `Work: ${job.text} (+$${pay})`,
+    text: `Work: ${job.text}${rank ? ` [${rank}]` : ""} (+$${pay})`,
     time: 1,
     work: true,
+    jobKey: job.text,
     front: true,
     require,
     effect,
@@ -1175,7 +1200,8 @@ function jobChoice(job) {
 function updateHUD() {
   const locName = locations[game.location]?.name || game.location;
   const pips = "●".repeat(game.actionPoints) + "○".repeat(AP_PER_SLOT - game.actionPoints);
-  document.getElementById("time").textContent = `Day ${game.day} · ${game.time} ${pips} · ${locName}`;
+  const date = window.Life ? Life.dateLabel() : `Day ${game.day}`;
+  document.getElementById("time").textContent = `${date} · ${game.time} ${pips} · ${locName}`;
   const hungry = isHungry();
   const bloodEl = document.getElementById("blood-indicator");
   bloodEl.textContent = `Blood ${game.blood}`;
@@ -1184,7 +1210,7 @@ function updateHUD() {
 }
 
 function updateStatsPanel() {
-  document.getElementById("stats-content").innerHTML = `
+  document.getElementById("stats-content").innerHTML = `${window.Life ? Life.statusHtml() : ""}
     <p><b>Blood:</b> ${game.blood}</p><div class="stat-bar"><div class="stat-fill" style="width:${game.blood}%"></div></div>
     <p><b>Energy:</b> ${game.energy}</p><div class="stat-bar"><div class="stat-fill energy" style="width:${game.energy}%"></div></div>
     <p><b>Money:</b> $${game.money}</p>
@@ -1321,6 +1347,7 @@ function travelTo(locKey) {
     return;
   }
   game.location = locKey;
+  window.Life?.onTravel(locKey);
   queueEventCheck("arrive");
   adjustStat("energy", -TRAVEL_ENERGY);
   spendAP(TRAVEL_AP);

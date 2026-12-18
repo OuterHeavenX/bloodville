@@ -666,3 +666,33 @@ html[data-textsize="l"] .choice { font-size: 1.08em; }
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
 }
 .map-spot.here .map-tag { border-color: var(--gold); }
+
+/* ---------- Everyday life: date, wants, perks (Stats panel) ---------- */
+#status-panel h4 {
+  font-size: 0.85em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-top: 6px;
+}
+.date-line { font-weight: 700; color: var(--text); }
+.wants { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.wants li { background: #22121a; border-left: 3px solid var(--edge); border-radius: 6px; padding: 7px 10px; }
+.wants li.done { color: var(--muted); border-left-color: var(--gold); text-decoration: line-through; }
+.perks { display: flex; flex-direction: column; gap: 6px; }
+.perk { display: flex; align-items: center; gap: 10px; font-size: 0.88em; }
+.perk span { flex: 1; }
+.perk span b { color: #fff; }
+.perk.have span { color: var(--muted); }
+.perk em { font-style: normal; font-weight: 700; color: var(--gold); }
+.perk button {
+  font-weight: 700;
+  white-space: nowrap;
+  color: #fff;
+  background: var(--blood);
+  border: 1px solid #ff4d64;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+.perk button:disabled { opacity: 0.35; background: #2a1a20; border-color: var(--edge); }
+#time { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

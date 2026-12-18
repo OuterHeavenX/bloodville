@@ -1231,13 +1231,57 @@ function closePanel(id) {
   document.getElementById(id).style.display = "none";
 }
 
+// Where each place is on the town map (backgrounds/map.jpg), as
+// [left, top, width, height] in percent of the picture.
+const MAP_ART = "backgrounds/map.jpg";
+const MAP_SPOTS = {
+  home: [16.4, 2.8, 15.6, 30.5],
+  college: [53.1, 11.1, 18.8, 22.9],
+  graveyard: [74.2, 5.6, 24.2, 30.6],
+  schoolyard: [43.8, 41.7, 15.6, 17.4],
+  market: [1.6, 52.8, 21.1, 29.2],
+  friendshouse: [66.4, 33.3, 10.9, 14.6]
+};
+
 function openMap() {
   const container = document.getElementById("map-locations");
   container.innerHTML = "";
   const info = document.createElement("p");
-  info.style.color = "#555";
-  info.textContent = `Travel costs ${TRAVEL_AP} AP and ${TRAVEL_ENERGY} energy. Energy: ${game.energy}`;
+  info.className = "map-info";
+  info.textContent = `Tap a place to go there. Travel costs ${TRAVEL_AP} AP and ${TRAVEL_ENERGY} energy. Energy: ${game.energy}`;
   container.appendChild(info);
+
+  // The town map, with the places you can go marked on it. On a narrow
+  // screen it scrolls sideways, starting centred on where you are.
+  const view = document.createElement("div");
+  view.id = "map-view";
+  const art = document.createElement("div");
+  art.id = "map-art";
+  const img = document.createElement("img");
+  img.src = MAP_ART;
+  img.alt = "Map of Bloodville";
+  art.appendChild(img);
+  Object.keys(MAP_SPOTS).forEach(key => {
+    if (!locations[key]) return;
+    const [l, t, w, h] = MAP_SPOTS[key];
+    const spot = document.createElement("button");
+    spot.className = "map-spot" + (key === game.location ? " here" : "");
+    spot.style.cssText = `left:${l}%;top:${t}%;width:${w}%;height:${h}%`;
+    spot.setAttribute("aria-label", key === game.location ? `${locations[key].name} (you are here)` : `Go to ${locations[key].name}`);
+    if (key === game.location) {
+      spot.disabled = true;
+      spot.innerHTML = "<span>You are here</span>";
+    } else {
+      spot.onclick = () => travelTo(key);
+    }
+    art.appendChild(spot);
+  });
+  view.appendChild(art);
+  container.appendChild(view);
+
+  // The same places as a list, for small screens and screen readers.
+  const list = document.createElement("div");
+  list.className = "map-list";
   Object.keys(locations).forEach(key => {
     const loc = locations[key];
     const btn = document.createElement("button");
@@ -1245,9 +1289,17 @@ function openMap() {
     btn.textContent = key === game.location ? `${loc.name} (you are here)` : loc.name;
     btn.disabled = key === game.location;
     btn.onclick = () => travelTo(key);
-    container.appendChild(btn);
+    list.appendChild(btn);
   });
+  container.appendChild(list);
   document.getElementById("map-panel").style.display = "flex";
+
+  const here = MAP_SPOTS[game.location];
+  if (here) {
+    requestAnimationFrame(() => {
+      view.scrollLeft = (here[0] + here[2] / 2) / 100 * art.offsetWidth - view.clientWidth / 2;
+    });
+  }
 }
 
 function travelTo(locKey) {
